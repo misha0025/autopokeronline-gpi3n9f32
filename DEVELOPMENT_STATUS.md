@@ -77,3 +77,8 @@ Live Pilot now learns only from public opponent state transitions: mode 3/4/5/6 
 Position is inferred only after both 0.50/1 blinds are observed at the start of a hand and their seats are adjacent in the five-seat table. The button is inferred from the small-blind seat; if evidence is incomplete, position remains unknown and the strategy uses a neutral middle position. Clockwise seat numbering is an assumption to verify against a live hand.
 
 Continuation bets remain disabled because the stream does not yet expose a verified preflop-aggressor marker. Raise sizing remains Min because a larger-size panel profile has not been validated. Tests for position inference and public-action adaptation were added but still need to be run in the local virtual environment.
+
+
+## UI render guard (2026-12-21)
+
+После получения серверного события очереди герой ждёт 500 мс перед чтением и нажатием UI-кнопки. Во время ожидания продолжается чтение сетевого потока; если очередь, состояние стола или свежесть данных изменились, действие отменяется. Для открытия окна рейза тот же интервал применяется повторно после открытия панели. Добавлены unit-тесты ожидания и немедленной отмены при смене состояния. Живой прогон после изменения ещё не выполнялся.
