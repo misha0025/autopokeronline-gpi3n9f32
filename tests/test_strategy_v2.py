@@ -7,7 +7,8 @@ from poker_engine.strategy_v2 import decide
 class LiveStrategyTests(unittest.TestCase):
     @patch("poker_engine.strategy_v2.equity", return_value=Equity(.60, 60, 0, 100))
     def test_wider_preflop_open(self, _):
-        result = decide("AsKd", (), 1, 150, 0, 200, 2000, trials=100)
+        result = decide("AsKd", (), 1, 150, 0, 200, 2000, trials=100,
+                        position=4, players=5)
         self.assertEqual(result.action, "raise")
         self.assertEqual(result.amount, 200)
 
