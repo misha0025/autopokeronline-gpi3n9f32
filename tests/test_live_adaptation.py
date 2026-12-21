@@ -1,6 +1,7 @@
 import unittest
 from poker_engine.wire import Table
 from poker_engine.pilot import Pilot
+from poker_engine.opponents import OpponentModel
 
 
 class LiveAdaptationTests(unittest.TestCase):
@@ -35,7 +36,7 @@ class LiveAdaptationTests(unittest.TestCase):
         rows = []
         pilot = Pilot(lambda *a, **k: rows.append((a, k)), 10000, 10000, replay=True)
         pilot.table = self.make_table()
-        pilot.opponent_models[1] = __import__("poker_engine.opponents", fromlist=["OpponentModel"]).OpponentModel()
+        pilot.opponent_models[1] = OpponentModel()
         pilot.observed_opponent_modes[1] = 6
 
         pilot.event(2.0, "p", {"p": 1, "user": {"id": 777}})
