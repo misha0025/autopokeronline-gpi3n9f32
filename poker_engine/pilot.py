@@ -52,6 +52,9 @@ class Pilot:
                 # departing player to the newcomer occupying the same seat.
                 self.opponent_models.pop(changed_seat, None)
                 self.observed_opponent_modes.pop(changed_seat, None)
+        # Player identity packets must never be interpreted as action updates.
+        if name == "p":
+            return
         if name == "mode" and not error:
             street = 0 if not t.board else 1 if len(t.board) == 3 else 2 if len(t.board) == 4 else 3
             for key, value in obj.items():
@@ -84,10 +87,6 @@ class Pilot:
                 self.outcome(status, at, mode)
         if self.plan and (t.turn_at is None or t.turn != self.plan[0]):
             self.plan = None
-        # A seat-occupant update invalidates reads, but is not itself a fresh
-        # turn event. Do not recreate the just-cleared model from this packet.
-        if name == "p":
-            return
         if (t.turn_at is None or t.turn == self.attempted or self.pending
                 or self.blocked == t.hand):
             return
