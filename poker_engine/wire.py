@@ -64,9 +64,12 @@ class Table:
         if self.blind_window and contribution in (50, 100):
             self.blinds[contribution] = p
             if 50 in self.blinds and 100 in self.blinds:
-                # The supported table has five seats; the button is immediately
-                # clockwise from the small blind's preceding seat.
-                self.dealer = (self.blinds[50] - 1) % 5
+                # Infer the button only when the observed blinds are adjacent
+                # in the supported five-seat clockwise seat order.
+                if self.blinds[100] == (self.blinds[50] + 1) % 5:
+                    self.dealer = (self.blinds[50] - 1) % 5
+                else:
+                    self.dealer = None
         self.bets[p] = contribution
         self.stacks[p] = integer(row["b"])
 
