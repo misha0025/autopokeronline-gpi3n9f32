@@ -62,10 +62,13 @@ def buttons(image, state, action):
         return has("Fold", 0, .34, fuzzy=True)
 
     left_anchor = has("Fold", 0, .34, fuzzy=True)
+    # OCR may miss the narrow Fold label. A clearly recognized right-side
+    # action (Raise/Bet) is an alternative anchor; Call Any is not accepted.
+    right_anchor = has("Raise", .66, 1, fuzzy=True) or has("Bet", .66, 1, fuzzy=True)
     if action == "check":
-        return has("Check", .34, .66, fuzzy=True) and left_anchor
+        return has("Check", .34, .66, fuzzy=True) and (left_anchor or right_anchor)
     if action == "call":
-        return has("Call", .34, .66, fuzzy=True) and left_anchor
+        return has("Call", .34, .66, fuzzy=True) and (left_anchor or right_anchor)
     if action == "raise":
         middle = "Call" if state["call_cents"] else "Check"
         return (has(middle, .34, .66, fuzzy=True) and
