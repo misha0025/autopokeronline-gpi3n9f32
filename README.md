@@ -79,9 +79,8 @@ sh tools/run_poker.sh
 Команда запускает live-пилот с `--launch --execute --forever` без лимита времени и количества действий. Для остановки нажми Ctrl-C: захват остановится, сеть эмулятора восстановится, а краткий итог запишется в JSONL. Перед посадкой лаунчер устанавливает стек 200 и подтверждает его только после OCR-проверки. Подробный JSONL сохраняется в `runs/pilot-<timestamp>.jsonl`, в терминале остаются короткие строки DECISION / TAP / CONFIRMED / SKIP / SUMMARY. Для изменения параметров можно задать переменные окружения:
 
 ```sh
-ANDROID_SERIAL=emulator-5554 RUN_SECONDS=950 MAX_ACTIONS=200 \
-CALL_BUDGET=100000 RAISE_BUDGET=100000 \
-LOG_FILE="runs/pilot-manual.jsonl" bash tools/run_poker.sh
+ANDROID_SERIAL=emulator-5554 CALL_BUDGET=100000 RAISE_BUDGET=100000 \
+LOG_FILE="runs/pilot-manual.jsonl" sh tools/run_poker.sh
 ```
 
 Аргументы после имени скрипта передаются в `run_tcp.py`. JSONL-файл сохраняет полные state, диапазоны, тайминги, координаты, причины пропусков и подтверждения; консольный вывод намеренно краткий.
