@@ -67,8 +67,8 @@ def network_action(state, call_budget, raise_budget, range_fractions=None):
     if decision.action == "raise" and lo and decision.amount == lo:
         return "raise", lo - paid
     if decision.action == "call":
-        if price == stack or price > call_budget:
-            raise ValueError("all_in_or_call_budget")
+        if price > call_budget:
+            raise ValueError("call_budget_exhausted")
         return "call", price
     if decision.action in ("fold", "check"):
         return decision.action, 0
