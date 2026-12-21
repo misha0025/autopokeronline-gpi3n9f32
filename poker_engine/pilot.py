@@ -84,6 +84,10 @@ class Pilot:
                 self.outcome(status, at, mode)
         if self.plan and (t.turn_at is None or t.turn != self.plan[0]):
             self.plan = None
+        # A seat-occupant update invalidates reads, but is not itself a fresh
+        # turn event. Do not recreate the just-cleared model from this packet.
+        if name == "p":
+            return
         if (t.turn_at is None or t.turn == self.attempted or self.pending
                 or self.blocked == t.hand):
             return
