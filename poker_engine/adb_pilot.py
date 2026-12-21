@@ -162,7 +162,7 @@ def live(pilot, device, args):
             return (pilot.plan is plan and pilot.pending is None and stream.flow is not None
                     and not stream.partial and (deadline is None or time.monotonic() < deadline)
                     and 0 <= now-stream.latest < .4 and 0 <= now-stream.last_data < 2
-                    and t.turn_at is not None and 0 <= now-t.turn_at < 3
+                    and t.turn_at is not None and now >= t.turn_at
                     and current == plan[1])
 
         def retry_pause(plan, attempt, reason, attempt_started):
@@ -186,7 +186,7 @@ def live(pilot, device, args):
                 attempt_started = time.monotonic()
                 # Give Android a full second to render, draining packets throughout.
                 # A failed readiness check retries observation, never a blind tap.
-                ready = wait_for_ui(plan, valid, drain, delay=0.5)
+                ready = wait_for_ui(plan, valid, drain, delay=1.0)
                 if pilot.plan is not plan or pilot.pending is not None or pilot.table.turn != turn:
                     return False
                 if not ready:
