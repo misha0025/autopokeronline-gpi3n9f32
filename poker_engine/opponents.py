@@ -8,11 +8,13 @@ class OpponentModel:
     raises: int = 0
     street_raises: dict = field(default_factory=dict)
     street_calls: dict = field(default_factory=dict)
+    street_actions: dict = field(default_factory=dict)
 
     def observe(self, action, street):
         if action not in ("fold", "call", "check", "raise") or street not in range(4):
             raise ValueError("Invalid public action")
         self.actions += 1
+        self.street_actions[street] = self.street_actions.get(street, 0) + 1
         if action == "raise":
             self.raises += 1
             self.street_raises[street] = self.street_raises.get(street, 0) + 1
@@ -22,16 +24,24 @@ class OpponentModel:
     def range_fraction(self, street):
         if street not in range(4):
             raise ValueError("Invalid street")
-        # Free-to-play prior: raises and calls are substantially wider because
-        # chip cost is low and observed opponents often continue with weak hands.
-        # fraction is the share of all starting hands retained by top_range();
-        # larger values therefore mean a looser, wider opponent range.
+
+        # Bayesian-smoothed, street-specific aggression estimate. The prior
+        # corresponds to a loose free-play pool; small samples stay close to
+        # that prior, while repeated raises widen the continuing range.
+        actions = self.street_actions.get(street, 0)
         raises = self.street_raises.get(street, 0)
         calls = self.street_calls.get(street, 0)
-        aggression = (2 + self.raises) / (6 + self.actions)
+        if actions == 0:
+            return .72
+
+        # Beta(3, 5) prior: 37.5% raise frequency before observations.
+        raise_rate = (3 + raises) / (8 + actions)
         if raises:
-            return min(.98, .76 + .08 * (raises - 1) + .08 * aggression)
+            return min(.98, max(.72, .68 + .40 * raise_rate))
+
+        # A caller's range remains wide in a low-cost pool, but repeated calls
+        # without raises should not be mistaken for unlimited raising aggression.
         if calls:
-            return min(.92, .68 + .10 * aggression)
-        # Unknown opponents start loose rather than being assumed tight.
+            call_rate = (3 + calls) / (8 + actions)
+            return min(.92, max(.68, .64 + .32 * call_rate))
         return .72
