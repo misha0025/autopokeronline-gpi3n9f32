@@ -59,6 +59,14 @@ class Table:
         self.ready = False
 
     def infer_dealer(self):
+        # Some feeds deliver chip snapshots before mode snapshots but the
+        # blind-specific chip callback may be suppressed by a stale mode map.
+        # Recover only while the preflop blind window is still open.
+        if self.blind_window:
+            for amount in (50, 100):
+                seats = [p for p, value in self.bets.items() if value == amount]
+                if len(seats) == 1:
+                    self.blinds.setdefault(amount, seats[0])
         if 50 in self.blinds and 100 in self.blinds:
             small, big = self.blinds[50], self.blinds[100]
             # Five-seat tables number seats clockwise. Do not infer a button
