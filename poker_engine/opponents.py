@@ -9,12 +9,19 @@ class OpponentModel:
     street_raises: dict = field(default_factory=dict)
     street_calls: dict = field(default_factory=dict)
     street_actions: dict = field(default_factory=dict)
+    # A bounded recent window lets reads react when a regular changes style.
+    recent_actions: dict = field(default_factory=dict)
+    window_size: int = 20
 
     def observe(self, action, street):
         if action not in ("fold", "call", "check", "raise") or street not in range(4):
             raise ValueError("Invalid public action")
         self.actions += 1
         self.street_actions[street] = self.street_actions.get(street, 0) + 1
+        recent = self.recent_actions.setdefault(street, [])
+        recent.append(action)
+        if len(recent) > self.window_size:
+            del recent[:-self.window_size]
         if action == "raise":
             self.raises += 1
             self.street_raises[street] = self.street_raises.get(street, 0) + 1
