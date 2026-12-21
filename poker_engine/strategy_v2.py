@@ -22,7 +22,7 @@ def decide(hero, board, opponents, pot, to_call, min_raise_to, max_raise_to,
     margin = .015 + .015 * max(0, players - 2) / max(1, players - 1)
     margin *= 1 - .5 * max(0, min(position, players - 1)) / max(1, players - 1)
     if min_raise_to is not None and max_raise_to is not None and 0 < min_raise_to <= max_raise_to:
-        if e >= min(.95, .72 + .035 * (opponents - 1)):
+        if e >= min(.90, .62 + .025 * (opponents - 1)):
             return Decision("raise", min_raise_to)
     if to_call == 0:
         return Decision("check")
