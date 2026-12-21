@@ -56,16 +56,24 @@ def buttons(image, state, action):
 
 
 def minimum(image, target):
+    """Verify the Min preset and the amount shown by the raise slider."""
     if image.size != (360, 800):
         return False
+
     def words(box, scale):
-        return [r["text"] for r in ocr_crop(image, box, scale) if r["confidence"] >= .9]
-    labels = words((187, 650, 275, 776), 4)
-    low = words((194, 690, 263, 717), 5)
-    selected = words((285, 420, 346, 460), 5)
+        return [r["text"].strip() for r in ocr_crop(image, box, scale)
+                if r["confidence"] >= .78]
+
+    # The Min preset is the second row from the bottom of the panel. Its
+    # amount sits immediately below the label (not in the old 690..717 crop).
+    options = words((187, 645, 275, 778), 5)
+    min_amount = words((202, 698, 265, 739), 6)
+    slider_amount = words((285, 420, 346, 465), 6)
     try:
-        return ({"Min", "Cancel"} <= set(labels) and len(low) == 1
-                and low == selected and number(low[0]) == target)
+        return ("Min" in options and "Cancel" in options
+                and len(min_amount) == 1 and len(slider_amount) == 1
+                and number(min_amount[0]) == target
+                and number(slider_amount[0]) == target)
     except ValueError:
         return False
 
@@ -212,7 +220,7 @@ def live(pilot, device, args):
                 if not ok:
                     observed = [{"text": row["text"], "confidence": round(row["confidence"], 2),
                                  "x": round(row["x"], 3), "y": round(row["y"], 3)}
-                                for row in ocr_crop(image, BUTTONS)]
+                                for row in ocr_crop(image, box)]
                     pilot.log("ui_controls", turn=turn, attempt=attempt + 1,
                               expected=action, observed=observed)
                     if not retry_pause(plan, attempt + 1, "controls_not_visible", attempt_started):
@@ -236,8 +244,10 @@ def live(pilot, device, args):
                     return guarded_tap(plan, True)
 
                 # Exactly one physical action tap is sent after the UI is verified.
+                # The verified Min preset is an immediate raise action.
+                # Its center is at x≈230, y≈718 in the 360x800 app frame.
                 xy = {"fold": (60, 735), "call": (180, 735), "check": (180, 735),
-                      "raise": (230, 693)}[action]
+                      "raise": (230, 718)}[action]
                 sent = time.time()
                 device.tap(*xy)
                 pilot.register(sent, action, cost, xy=xy, adb_ms=round((time.time()-sent)*1000),
