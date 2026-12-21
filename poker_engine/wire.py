@@ -71,7 +71,7 @@ class Table:
         # Some server snapshots close the blind window before the second chip
         # event is delivered. Accept blind-sized contributions only before
         # the first action/board, and freeze inference once a mode arrives.
-        if (contribution in (50, 100) and not self.board and self.turn == 0
+        if (contribution in (50, 100) and not self.board
                 and self.turn_at is None and (self.blind_window or not self.modes)):
             self.blinds[contribution] = p
             self.infer_dealer()
