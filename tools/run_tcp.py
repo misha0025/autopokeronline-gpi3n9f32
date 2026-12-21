@@ -21,10 +21,11 @@ def brief(kind, fields):
         board = " ".join(state.get("board", ()))
         pot = state.get("pot_cents")
         call = state.get("call_cents")
+        action = str(fields.get("action", "?")).upper()
+        call_text = f" | call {call/100:.2f}" if isinstance(call, (int, float)) else ""
+        pot_text = f" | pot {pot/100:.2f}" if isinstance(pot, (int, float)) else ""
         return (f"DECISION H{hand} T{turn} | {cards}"
-                f"{' | board ' + board if board else ''} | {fields.get('action', '?').upper()}"
-                f" | pot {pot/100:.2f}" if isinstance(pot, (int, float)) else
-                f"DECISION H{hand} T{turn} | {cards} | {fields.get('action', '?').upper()}")
+                f"{' | board ' + board if board else ''} | {action}{pot_text}{call_text}")
     if kind == "tap":
         return f"TAP       T{turn} | {str(fields.get('action', '?')).upper()} | {fields.get('xy', '')} | {fields.get('event_to_tap_ms', '?')}ms since turn"
     if kind == "confirmed":
