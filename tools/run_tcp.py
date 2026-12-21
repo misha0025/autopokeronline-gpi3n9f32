@@ -41,6 +41,8 @@ def brief(kind, fields):
         return f"TURN      | server turn received | age {fields.get('age_ms', '?')}ms"
     if kind == "open_panel":
         return f"PANEL     T{turn} | opening raise controls"
+    if kind == "ui_retry":
+        return f"UI RETRY  T{turn} | {fields.get('attempt', '?')}/5 | {fields.get('reason', '')}"
     return None
 
 def main():
