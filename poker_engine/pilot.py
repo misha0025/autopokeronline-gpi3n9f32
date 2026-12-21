@@ -16,6 +16,7 @@ class Pilot:
         self.attempted = self.sent = self.confirmed = 0
         self.last_sent_turn = 0
         self.opponent_models = {}
+        self.observed_opponent_modes = {}
 
     def outcome(self, status, at, mode=None):
         ack = self.pending
@@ -55,10 +56,15 @@ class Pilot:
                     opponent_seat = int(key)
                 except (TypeError, ValueError):
                     continue
-                action = ({3: "fold", 4: "check", 5: "call", 6: "raise"}.get(value)
-                          if previous_modes.get(opponent_seat) != value else None)
+                previous = self.observed_opponent_modes.get(
+                    opponent_seat, previous_modes.get(opponent_seat)
+                )
+                action = {3: "fold", 4: "check", 5: "call", 6: "raise"}.get(value) if previous != value else None
+                self.observed_opponent_modes[opponent_seat] = value
                 if action and opponent_seat != t.hero:
                     self.opponent_models.setdefault(opponent_seat, OpponentModel()).observe(action, street)
+        if name in ("connect", "disconnect", "game", "restore", "order", "game_reset"):
+            self.observed_opponent_modes.clear()
         if error or name in ("connect", "disconnect", "game", "restore", "order", "game_reset"):
             self.log("state", at=at, event=name if not error else "invalid",
                      hand=t.hand, seat=t.hero, reason=obj.get("reason") if name == "disconnect" else error)
