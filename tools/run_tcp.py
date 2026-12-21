@@ -53,6 +53,8 @@ def main():
     parser.add_argument("--launch", action="store_true")
     parser.add_argument("--execute", action="store_true")
     parser.add_argument("--seconds", type=int, default=60)
+    parser.add_argument("--forever", action="store_true",
+                        help="Run until interrupted (Ctrl-C); ignores --seconds and --max-actions")
     parser.add_argument("--max-actions", type=int, default=3)
     parser.add_argument("--call-budget", type=float, default=3)
     parser.add_argument("--raise-budget", type=float, default=0)
@@ -60,8 +62,11 @@ def main():
     args = parser.parse_args()
     if args.replay and (args.execute or args.launch) or args.live and args.attempts:
         parser.error("Replay cannot launch or tap. Live cannot use recorded attempts.")
-    if args.seconds < 1 or args.max_actions < 1 or min(args.call_budget, args.raise_budget) < 0:
+    if ((not args.forever and args.seconds < 1) or args.max_actions < 1
+            or min(args.call_budget, args.raise_budget) < 0):
         parser.error("Invalid limits")
+    if args.forever and not args.live:
+        parser.error("--forever is available only with --live")
     args.log.parent.mkdir(parents=True, exist_ok=True)
     mode = "replay" if args.replay else ("live" if args.execute else "observe")
     with args.log.open("x") as output:
@@ -79,6 +84,8 @@ def main():
                 replay(args.replay, pilot, attempts)
             else:
                 live(pilot, Device(args.serial), args)
+        except KeyboardInterrupt:
+            print("\\nStopped by user; restoring emulator network and closing log...", flush=True)
         finally:
             if pilot.pending:
                 pilot.outcome("interrupted", time.time())
