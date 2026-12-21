@@ -39,7 +39,9 @@ def decide(hero, board, opponents, pot, to_call, min_raise_to, max_raise_to,
     can_raise = (min_raise_to is not None and max_raise_to is not None
                  and 0 < min_raise_to <= max_raise_to)
     late_position = position / max(1, players - 1)
-    margin = min(.025, .02 * (1 - late_position) + .005 * (opponents - 1))
+    # Free-play chips have low risk premium: avoid over-folding to loose jams,
+    # while retaining a small multiway penalty because equity is shared.
+    margin = min(.015, .005 + .003 * (opponents - 1))
     call_threshold = required_equity(pot, to_call) + margin if to_call else None
 
     raise_threshold = None
@@ -47,11 +49,11 @@ def decide(hero, board, opponents, pot, to_call, min_raise_to, max_raise_to,
         # Position is ordered from earliest to latest preflop action.
         raise_threshold = min(
             .82,
-            ((.68 - .13 * late_position) if to_call == 0
-             else (.76 - .08 * late_position)) + .025 * (opponents - 1)
+            ((.59 - .10 * late_position) if to_call == 0
+             else (.69 - .07 * late_position)) + .015 * (opponents - 1)
         )
     elif can_raise:
-        raise_threshold = .58 - .015 * late_position
+        raise_threshold = .53 - .025 * late_position
 
     # Refine estimates only near an action boundary; clear decisions retain the
     # fast path. This reduces Monte Carlo noise without slowing every turn.
@@ -64,7 +66,7 @@ def decide(hero, board, opponents, pot, to_call, min_raise_to, max_raise_to,
         if board:
             # Postflop value/protection raise: test a tighter plausible continue range.
             calling_ranges = [top_range(min(f, .45)) for f in fractions]
-            value_threshold = (.64 if opponents == 1 else .59) - .02 * late_position
+            value_threshold = (.59 if opponents == 1 else .55) - .02 * late_position
             value_share = _equity_estimate(
                 hero, board, opponents, calling_ranges, seed + 1,
                 max(80, trials // 2), (value_threshold,)
