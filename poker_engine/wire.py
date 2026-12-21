@@ -37,6 +37,7 @@ class Table:
     def leave(self):
         self.game = self.hero = self.position = None
         self.stacks = {}
+        self.player_ids = {}
         self.clear()
 
     def clear(self):
@@ -46,6 +47,9 @@ class Table:
         self.bets, self.modes = {}, {}
         self.pot = 0
         self.ready = self.await_board = False
+        self.blinds = {}
+        self.blind_window = False
+        self.dealer = None
 
     def unseat(self):
         # The table can continue dealing after our seat has been vacated.
@@ -56,7 +60,14 @@ class Table:
 
     def chip(self, row):
         p = seat(row["p"])
-        self.bets[p] = integer(row["c"])
+        contribution = integer(row["c"])
+        if self.blind_window and contribution in (50, 100):
+            self.blinds[contribution] = p
+            if 50 in self.blinds and 100 in self.blinds:
+                # The supported table has five seats; the button is immediately
+                # clockwise from the small blind's preceding seat.
+                self.dealer = (self.blinds[50] - 1) % 5
+        self.bets[p] = contribution
         self.stacks[p] = integer(row["b"])
 
     def update(self, at, name, obj):
@@ -90,6 +101,10 @@ class Table:
         elif name == "p":
             p = seat(o["p"])
             user = o["user"]
+            if user and isinstance(user, dict) and type(user.get("id")) is int:
+                self.player_ids[p] = integer(user["id"])
+            else:
+                self.player_ids.pop(p, None)
             if user and self.account is not None and integer(user["id"]) == self.account:
                 if self.hero != p:
                     self.unseat()
@@ -110,6 +125,7 @@ class Table:
             self.clear()
             self.stacks.clear()
             self.modes = modes(o["mode"])
+            self.blind_window = False
             self.board = tuple(map(card, o["table"]["slots"]))
             self.pot = integer(o["bank"]["c"])
             for row in o["chip"]:
@@ -124,6 +140,7 @@ class Table:
             if len(counts) < 2 or set(counts.values()) != {2}:
                 raise ValueError("incomplete_order")
             self.dealt = set(counts)
+            self.blind_window = True
             if self.hero not in counts:
                 return
             self.hole = tuple(card(v) for p, v in o["items"] if p == self.hero)
@@ -161,6 +178,8 @@ class Table:
             self.rs = (lo, hi) if o.get("b", {}).get("Min") == lo and not o.get("bet") else None
         elif name == "mode":
             changes = modes(o)
+            if any(m == 2 for m in changes.values()):
+                self.blind_window = False
             self.modes.update(changes)
             self.folded.update(p for p, m in changes.items() if m == 3)
             if self.turn_at is not None and any(m == 2 and p != self.hero for p, m in changes.items()):
@@ -200,6 +219,16 @@ class Table:
         stack = self.stacks.get(p)
         if price and (stack is None or price > stack):
             raise ValueError("unknown_stack_or_all_in")
+        position_index = 0
+        if self.dealer is not None:
+            if self.board:
+                order = [(self.dealer + offset) % 5 for offset in (1, 2, 3, 4, 0)]
+            else:
+                order = [(self.dealer + offset) % 5 for offset in (3, 4, 0, 1, 2)]
+            active_order = [s for s in order if s in active]
+            position_index = active_order.index(p)
         return dict(hero=self.hole, board=self.board, opponents=len(active)-1,
                     pot_cents=self.pot+sum(self.bets.values()), call_cents=price,
-                    paid=paid, stack=stack, seat=p, bounds=self.rs)
+                    paid=paid, stack=stack, seat=p, bounds=self.rs,
+                    dealer_seat=self.dealer, position=position_index,
+                    players=len(active))
