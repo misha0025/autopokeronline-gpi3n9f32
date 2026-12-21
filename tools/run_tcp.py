@@ -43,6 +43,9 @@ def brief(kind, fields):
         return f"PANEL     T{turn} | opening raise controls"
     if kind == "ui_retry":
         return f"UI RETRY  T{turn} | {fields.get('attempt', '?')}/20 | {fields.get('reason', '')}"
+    if kind == "ui_controls":
+        seen = ", ".join(f"{r['text']}@{r['x']:.2f}" for r in fields.get("observed", []))
+        return f"UI OCR    T{turn} | expected {fields.get('expected', '?')} | {seen or 'no labels recognized'}"
     return None
 
 def main():
