@@ -131,3 +131,11 @@ Continuation bets remain disabled because the stream does not yet expose a verif
 - This lets the model cool down a historical aggression read when a regular starts calling/checking more, and ramp it up when recent raises increase.
 - The window is separate per street and remains keyed to the current player occupying the seat; player replacement still resets the entire model.
 - Added tests for style-change adaptation and bounded history. This is a more responsive heuristic, not a measured win-rate claim; compare on matched-seed, multi-opponent holdouts and inspect calibration before tuning the window size.
+
+
+## Free-play aggression tuning
+
+- Lowered preflop open thresholds (especially late position) and reduced the extra penalty for multiple opponents.
+- Reduced the call-equity cushion to a small fixed low-risk premium with a modest multiway adjustment, making the bot less likely to over-fold when loose players shove.
+- Lowered postflop value-raise thresholds modestly. Equity is still calculated against the observed wide opponent ranges; this does not mean calling every shove.
+- Added tests for marginal button opens and a marginally priced call against a wide range. Full test suite and statistically meaningful win-rate evaluation still need to be run locally/on holdout simulations.
