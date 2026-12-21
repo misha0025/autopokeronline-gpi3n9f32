@@ -101,8 +101,12 @@ class Device:
 
     def launch(self):
         path = Path(__file__).resolve().parent.parent / "launcher.py"
-        subprocess.run([sys.executable, str(path), "--prefer-opened", "--serial", self.serial],
-                       check=True, timeout=110)
+        # Always recover the foreground app/table before opening the live capture.
+        # This avoids waiting for an authorized game connection that cannot exist
+        # yet because the game itself has not been started.
+        subprocess.run([sys.executable, str(path), "--restart-app", "--prefer-opened",
+                        "--serial", self.serial],
+                       check=True, timeout=150)
 
     @contextmanager
     def capture(self, duration):
@@ -141,13 +145,21 @@ class Device:
 
 
 def live(pilot, device, args):
+    # Launch/join the table BEFORE waiting for the first authorized packet.
+    # Previously this happened after authorization, creating a startup deadlock
+    # on a freshly booted emulator with no poker process running.
+    if args.launch:
+        device.launch()
     stream = Capture()
+    last_game_event = time.monotonic()
     with device.capture(None if args.forever else args.seconds) as (source, ping):
         def drain():
             if ping.poll() is not None:
                 raise RuntimeError("Local capture heartbeat stopped")
+            nonlocal last_game_event
             while chunk := source.read(65536):
                 for at, name, obj in stream.feed(chunk):
+                    last_game_event = time.monotonic()
                     if name == "mode" and obj.get(str(pilot.table.hero)) == 2:
                         pilot.log("turn_received", at=at, age_ms=round((time.time()-at)*1000))
                     pilot.event(at, name, obj)
@@ -156,16 +168,14 @@ def live(pilot, device, args):
         start = time.monotonic()
         while pilot.table.account is None or not 0 <= time.time()-stream.latest < .4:
             drain()
-            if time.monotonic()-start > 25:
-                raise RuntimeError("No fresh authorized inbound connection")
+            if time.monotonic()-start > 180:
+                raise RuntimeError("No fresh authorized inbound connection after game launch")
             time.sleep(.02)
-        if args.launch:
-            # Reconnection initially draws vacant seats before restore arrives.
-            settle = time.monotonic() + 2
-            while time.monotonic() < settle:
-                drain()
-                time.sleep(.02)
-            device.launch()
+        # Reconnection initially draws vacant seats before restore arrives.
+        settle = time.monotonic() + 2
+        while time.monotonic() < settle:
+            drain()
+            time.sleep(.02)
         deadline = None if args.forever else time.monotonic() + args.seconds
 
         def valid(plan):
@@ -258,6 +268,8 @@ def live(pilot, device, args):
         while pilot.pending or (args.forever or
                                 (time.monotonic() < deadline and pilot.sent < args.max_actions)):
             drain()
+            if args.forever and time.monotonic() - last_game_event > 240:
+                raise RuntimeError("Game event stream idle for 240s; restarting app/table via supervisor")
             if not args.forever and pilot.sent >= args.max_actions and not pilot.pending:
                 break
             if args.execute and pilot.plan and not pilot.pending:
