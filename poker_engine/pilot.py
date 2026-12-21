@@ -59,7 +59,8 @@ class Pilot:
                 previous = self.observed_opponent_modes.get(
                     opponent_seat, previous_modes.get(opponent_seat)
                 )
-                action = {3: "fold", 4: "check", 5: "call", 6: "raise"}.get(value) if previous != value else None
+                action = ({3: "fold", 4: "check", 5: "call", 6: "raise"}.get(value)
+                          if previous is not None and previous != value else None)
                 self.observed_opponent_modes[opponent_seat] = value
                 if action and opponent_seat != t.hero:
                     self.opponent_models.setdefault(opponent_seat, OpponentModel()).observe(action, street)
