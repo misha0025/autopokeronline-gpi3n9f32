@@ -91,3 +91,11 @@ Continuation bets remain disabled because the stream does not yet expose a verif
 - `tools/run_tcp.py` теперь печатает краткие DECISION / TAP / CONFIRMED / SKIP / SUMMARY строки, но продолжает писать все исходные поля JSON в JSONL.
 - Добавлен `bash tools/run_poker.sh`: одна команда запускает live/execute и создаёт `runs/pilot-<timestamp>.jsonl`. Параметры настраиваются переменными окружения.
 - Добавлены тесты для краткого лога. Изменения опубликованы, но тестовый набор в локальном окружении пользователя ещё не запускался; требуется прогон перед живой сессией.
+
+
+## Adaptive equity refinement (2026-12-21)
+
+- Live strategy v2 now performs a second independent Monte Carlo batch only when the first equity estimate is within 2.5 percentage points of a call or raise decision boundary.
+- The second batch uses at least 300 additional trials (or twice the configured base trial count) and combines both batches by trial count. Clear decisions retain the previous fast path.
+- Postflop value-raise estimates against the narrower calling range use the same refinement rule.
+- Added a unit test proving a borderline call estimate is refined and the combined estimate changes the decision. This is a variance-reduction safeguard, not proof of stronger win rate; live latency and held-out simulation results still need measurement.
