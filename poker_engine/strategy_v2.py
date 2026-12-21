@@ -31,9 +31,9 @@ def decide(hero, board, opponents, pot, to_call, min_raise_to, max_raise_to,
 
     if can_raise:
         if not board:
-            # Wider first-in/value opening threshold than the former 62-67% rule.
-            open_threshold = min(.72, .56 + .025 * (opponents - 1))
-            if share >= open_threshold:
+            # Open wider when checked to; require more strength when facing a raise.
+            open_threshold = (.56 if to_call == 0 else .68) + .025 * (opponents - 1)
+            if share >= min(.78, open_threshold):
                 return Decision("raise", min_raise_to)
         else:
             # Postflop value/protection raise: check strength against a tighter
