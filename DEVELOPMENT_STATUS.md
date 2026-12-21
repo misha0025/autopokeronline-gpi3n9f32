@@ -115,3 +115,11 @@ Continuation bets remain disabled because the stream does not yet expose a verif
 - Unknown opponents retain the loose 72% prior. A single observed raise widens the estimate, repeated raises widen it further, and mixed calls/folds/checks moderate the estimate instead of treating every historical raise as a permanent aggression label.
 - Call-heavy streets use a separate wide-call estimate; observations on one street do not contaminate another street's range.
 - Added tests for mixed actions and street isolation. These changes improve the model's calibration logic, but no win-rate claim is made until the full suite and matched-seed holdout simulations are run.
+
+
+## Open-lobby player churn
+
+- Opponent reads are session-local to the current player occupying a seat. When a public player event changes or vacates that seat's player ID, both the learned range model and its last-mode baseline are cleared.
+- This prevents a newcomer inheriting the previous occupant's aggression/bluff profile and prevents the first mode snapshot for the newcomer being miscounted as a raise/call transition.
+- Models still persist across hands while the same player remains seated, allowing useful reads to accumulate without tournament-style assumptions about a stable field.
+- Added a regression test for replacing a player in an occupied seat. No win-rate claim until full tests and open-lobby holdout runs are measured.
