@@ -22,7 +22,7 @@ BOXES = {
     "fast": (263, 536, 335, 575),
     "private": (19, 606, 62, 650),
     "buyin": (242, 55, 345, 103),
-    "stack_dialog": (71, 347, 289, 465),
+    "stack_dialog": (60, 295, 300, 455),
     "stack_value": (161, 374, 198, 394),
     "table_deck": (145, 29, 215, 81),
     "create_tab": (271, 758, 359, 775),
@@ -77,18 +77,23 @@ def main():
         return sum(ImageStat.Stat(delta).mean) / 3 <= tolerance
 
     def stack_dialog_visible(image):
-        # The slider thumb and number are dynamic; match only the stable
-        # title and bottom-button bands of the dialog template.
-        ref = REFS["stack_dialog"]
-        x0, y0, _, _ = BOXES["stack_dialog"]
-        for band in ((0, 0, 218, 24), (0, 84, 218, 118)):
-            current = image.crop((x0 + band[0], y0 + band[1],
-                                  x0 + band[2], y0 + band[3]))
-            expected = ref.crop(band)
-            delta = ImageChops.difference(current, expected)
-            if sum(ImageStat.Stat(delta).mean) / 3 > 12:
-                return False
-        return True
+        # Dialog layout can shift with emulator density/insets. Detect its
+        # semantic labels instead of pixel-matching a stale fixed template.
+        from difflib import SequenceMatcher
+        from poker_engine.reader import ocr_crop
+        rows = ocr_crop(image, BOXES["stack_dialog"], 4)
+        texts = [row["text"].strip().casefold() for row in rows
+                 if row["confidence"] >= .65]
+        title = any("select" in text and "stack" in text for text in texts)
+        cancel = any(text == "cancel" for text in texts)
+        ok = any(text == "ok" for text in texts)
+        if title and cancel and ok:
+            return True
+        # Some OCR builds split the title into several fragments.
+        joined = " ".join(texts)
+        title_parts = ("select", "size", "stack")
+        return (all(part in joined for part in title_parts)
+                and cancel and ok)
 
     def verify_table_blinds(image):
         from poker_engine.reader import read_blinds
@@ -124,8 +129,9 @@ def main():
     while time.monotonic() < deadline:
         image = screen()
         if stack_dialog_visible(image):
-            if not created:
-                raise RuntimeError("Stack dialog already open. Inspect it before continuing.")
+            # A buy-in dialog may already be open when the launcher attaches
+            # to an existing table/session. It is safe to accept the game's
+            # offered default after verifying the displayed value.
             if accepted:
                 time.sleep(1)
                 continue
@@ -137,7 +143,8 @@ def main():
             if not any(value == "60" for value in values):
                 raise RuntimeError(f"Unexpected default buy-in; refusing to change it (OCR: {values}).")
             verify_table_blinds(image)
-            tap(235, 486)
+            tap(235, 431)
+            created = True
             accepted = True
             continue
         if matches(image, "table_deck", 5):
