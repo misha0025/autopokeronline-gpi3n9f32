@@ -165,6 +165,19 @@ def live(pilot, device, args):
                     and t.turn_at is not None and 0 <= now-t.turn_at < 3
                     and current == plan[1])
 
+        def retry_pause(plan, attempt, reason):
+            # A retry is a new UI observation after a real 500ms pause.
+            # Keep draining packets during the pause; never send another tap.
+            until = time.monotonic() + 0.5
+            while time.monotonic() < until:
+                drain()
+                if pilot.plan is not plan or pilot.pending is not None:
+                    return False
+                time.sleep(min(.02, max(0, until - time.monotonic())))
+            pilot.log("ui_retry", turn=plan[0], attempt=attempt,
+                      reason=reason, retry_delay_ms=500)
+            return True
+
         def guarded_tap(plan, panel):
             turn, state, action, cost = plan
             box = PANEL if panel else BUTTONS
@@ -176,30 +189,30 @@ def live(pilot, device, args):
                 if pilot.plan is not plan or pilot.pending is not None or pilot.table.turn != turn:
                     return False
                 if not ready:
-                    pilot.log("ui_retry", turn=turn, attempt=attempt + 1,
-                              reason="freshness_or_plan_guard")
+                    if not retry_pause(plan, attempt + 1, "freshness_or_plan_guard"):
+                        return False
                     continue
 
                 if not valid(plan):
-                    pilot.log("ui_retry", turn=turn, attempt=attempt + 1,
-                              reason="state_changed")
+                    if not retry_pause(plan, attempt + 1, "state_changed"):
+                        return False
                     continue
                 image = device.screen()
                 ok = minimum(image, state["bounds"][0]) if panel else buttons(image, state, action)
                 if not ok:
-                    pilot.log("ui_retry", turn=turn, attempt=attempt + 1,
-                              reason="controls_not_visible")
+                    if not retry_pause(plan, attempt + 1, "controls_not_visible"):
+                        return False
                     continue
 
                 device.foreground()
                 last = device.screen()
                 if last.size != image.size or last.crop(box).tobytes() != image.crop(box).tobytes():
-                    pilot.log("ui_retry", turn=turn, attempt=attempt + 1,
-                              reason="controls_changed_during_check")
+                    if not retry_pause(plan, attempt + 1, "controls_changed_during_check"):
+                        return False
                     continue
                 if not valid(plan):
-                    pilot.log("ui_retry", turn=turn, attempt=attempt + 1,
-                              reason="turn_no_longer_fresh")
+                    if not retry_pause(plan, attempt + 1, "turn_no_longer_fresh"):
+                        return False
                     continue
 
                 if action == "raise" and not panel:
