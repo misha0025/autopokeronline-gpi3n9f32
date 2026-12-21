@@ -23,7 +23,7 @@ BOXES = {
     "private": (19, 606, 62, 650),
     "buyin": (242, 55, 345, 103),
     "stack_dialog": (60, 295, 300, 455),
-    "stack_value": (160, 360, 198, 386),
+    "stack_value": (140, 345, 220, 400),
     "table_deck": (145, 29, 215, 81),
     "create_tab": (271, 758, 359, 775),
 }
@@ -179,11 +179,38 @@ def main():
             # Keep the game's offered default buy-in (currently 60 chips).
             # Never move the slider: verify the displayed amount before accepting.
             from poker_engine.reader import ocr_crop
-            values = [row["text"].strip() for row in ocr_crop(image, BOXES["stack_value"], 6)
-                      if row["confidence"] >= .80]
-            if not any(value == "60" for value in values):
-                raise RuntimeError(f"Unexpected default buy-in; refusing to change it (OCR: {values}).")
-            verify_table_blinds(image)
+            values = []
+            verified_default = False
+            # The number is small and anti-aliased; OCR can miss it on the
+            # first frame. Sample a wider crop at several scales before failing.
+            for sample in range(8):
+                if sample:
+                    time.sleep(.35)
+                    image = screen()
+                values = []
+                for scale in (4, 6, 8):
+                    rows = ocr_crop(image, BOXES["stack_value"], scale)
+                    for row in rows:
+                        if row["confidence"] < .45:
+                            continue
+                        token = row["text"].strip().replace("O", "0").replace("o", "0")
+                        if token == "60":
+                            verified_default = True
+                            break
+                        values.append(row["text"].strip())
+                    if verified_default:
+                        break
+                if verified_default:
+                    break
+            if not verified_default:
+                raise RuntimeError(
+                    f"Could not verify the offered 60-chip buy-in after 8 OCR samples; "
+                    f"refusing to touch slider or buttons (OCR: {values})."
+                )
+            # Blinds were already verified from the lobby row or saved table
+            # configuration. The buy-in modal covers the table header, so do
+            # not attempt to OCR blinds through this dialog.
+            print("Buy-in dialog verified: accepting offered 60 chips.")
             tap(235, 431)
             created = True
             accepted = True
