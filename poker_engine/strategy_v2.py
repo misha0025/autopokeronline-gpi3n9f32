@@ -9,6 +9,18 @@ from .ranges import top_range
 from .strategy_v1 import Decision
 
 
+def _equity_estimate(hero, board, opponents, ranges, seed, trials, boundaries=()):
+    """Refine Monte Carlo only when the first estimate is close to a decision edge."""
+    first = equity(hero, board, opponents=opponents, trials=trials,
+                   seed=seed, ranges=ranges)
+    if not boundaries or min(abs(first.share - edge) for edge in boundaries) > .03:
+        return first.share
+    extra_trials = max(300, trials * 2)
+    extra = equity(hero, board, opponents=opponents, trials=extra_trials,
+                   seed=seed + 104729, ranges=ranges)
+    return (first.share * first.trials + extra.share * extra.trials) / (first.trials + extra.trials)
+
+
 def decide(hero, board, opponents, pot, to_call, min_raise_to, max_raise_to,
            seed=0, trials=100, range_fractions=None, position=0, players=2):
     if (min(pot, to_call) < 0 or players < 2 or not 1 <= opponents < players
@@ -24,39 +36,45 @@ def decide(hero, board, opponents, pot, to_call, min_raise_to, max_raise_to,
     else:
         ranges = None
 
-    share = equity(hero, board, opponents=opponents, trials=trials,
-                   seed=seed, ranges=ranges).share
-
     can_raise = (min_raise_to is not None and max_raise_to is not None
                  and 0 < min_raise_to <= max_raise_to)
+    late_position = position / max(1, players - 1)
+    margin = min(.025, .02 * (1 - late_position) + .005 * (opponents - 1))
+    call_threshold = required_equity(pot, to_call) + margin if to_call else None
+
+    raise_threshold = None
+    if can_raise and not board:
+        # Position is ordered from earliest to latest preflop action.
+        raise_threshold = min(
+            .82,
+            ((.68 - .13 * late_position) if to_call == 0
+             else (.76 - .08 * late_position)) + .025 * (opponents - 1)
+        )
+    elif can_raise:
+        raise_threshold = .58 - .015 * late_position
+
+    # Refine estimates only near an action boundary; clear decisions retain the
+    # fast path. This reduces Monte Carlo noise without slowing every turn.
+    boundaries = [v for v in (call_threshold, raise_threshold) if v is not None]
+    share = _equity_estimate(hero, board, opponents, ranges, seed, trials, boundaries)
 
     if can_raise:
-        if not board:
-            # Position is ordered from earliest to latest preflop action.
-            late_position = position / max(1, players - 1)
-            open_threshold = ((.68 - .13 * late_position) if to_call == 0
-                              else (.76 - .08 * late_position)) + .025 * (opponents - 1)
-            if share >= min(.82, open_threshold):
-                return Decision("raise", min_raise_to)
-        else:
-            # Postflop value/protection raise: check strength against a tighter
-            # plausible continue range as well as against the full prior range.
+        if not board and share >= raise_threshold:
+            return Decision("raise", min_raise_to)
+        if board:
+            # Postflop value/protection raise: test a tighter plausible continue range.
             calling_ranges = [top_range(min(f, .45)) for f in fractions]
-            value_share = equity(
-                hero, board, opponents=opponents, trials=max(80, trials // 2),
-                seed=seed + 1, ranges=calling_ranges
-            ).share
-            late_position = position / max(1, players - 1)
             value_threshold = (.64 if opponents == 1 else .59) - .02 * late_position
-            if share >= (.58 - .015 * late_position) and value_share >= value_threshold:
+            value_share = _equity_estimate(
+                hero, board, opponents, calling_ranges, seed + 1,
+                max(80, trials // 2), (value_threshold,)
+            )
+            if share >= raise_threshold and value_share >= value_threshold:
                 return Decision("raise", min_raise_to)
 
     if to_call == 0:
         return Decision("check")
 
-    # Keep a small uncertainty cushion, but avoid the old 1.5-3% blanket tax.
-    late_position = position / max(1, players - 1)
-    margin = min(.025, .02 * (1 - late_position) + .005 * (opponents - 1))
-    if share >= required_equity(pot, to_call) + margin:
+    if share >= call_threshold:
         return Decision("call")
     return Decision("fold")
