@@ -18,6 +18,18 @@ PANEL = (187, 398, 360, 779)
 UI_SETTLE_SECONDS = 0.5
 
 
+def wait_for_ui(plan, valid, drain, delay=UI_SETTLE_SECONDS,
+                clock=time.monotonic, sleep=time.sleep):
+    """Allow Android to render the turn controls without ignoring new events."""
+    until = clock() + delay
+    while clock() < until:
+        drain()
+        if not valid(plan):
+            return False
+        sleep(min(.02, max(0, until - clock())))
+    return valid(plan)
+
+
 def buttons(image, state, action):
     if image.size != (360, 800):
         return False
@@ -154,16 +166,9 @@ def live(pilot, device, args):
         def guarded_tap(plan, panel):
             turn, state, action, cost = plan
             box = PANEL if panel else BUTTONS
-            # Server turn state can arrive before Android has rendered the
-            # corresponding action controls. Let the UI settle, while continuing
-            # to drain the socket and aborting immediately if the turn changes.
-            settle_until = time.monotonic() + UI_SETTLE_SECONDS
-            while time.monotonic() < settle_until:
-                drain()
-                if not valid(plan):
-                    return False
-                time.sleep(min(.02, max(0, settle_until - time.monotonic())))
-            if not valid(plan):
+            # Server turn state can arrive before Android has rendered controls.
+            # Continue draining events during the 500ms settle window.
+            if not wait_for_ui(plan, valid, drain):
                 return False
             for _ in range(5):
                 if not valid(plan):
