@@ -158,6 +158,34 @@ class PilotTests(unittest.TestCase):
         self.p.event(2.7, "mode", {"2": 6})
         self.assertEqual(self.p.confirmed, 1)
 
+
+    @patch("poker_engine.adb_pilot.ocr_crop")
+    def test_min_raise_preset_matches_min_and_slider_amount(self, ocr):
+        from PIL import Image
+        from poker_engine.adb_pilot import minimum
+        screen = Image.new("RGB", (360, 800))
+        ocr.side_effect = [
+            [dict(text="Min", confidence=.91), dict(text="Cancel", confidence=.95)],
+            [dict(text="2", confidence=.90)],
+            [dict(text="2", confidence=.92)],
+        ]
+        self.assertTrue(minimum(screen, 200))
+        self.assertEqual([call.args[1] for call in ocr.call_args_list],
+                         [(187, 645, 275, 778), (202, 698, 265, 739),
+                          (285, 420, 346, 465)])
+
+    @patch("poker_engine.adb_pilot.ocr_crop")
+    def test_min_raise_preset_rejects_mismatched_slider_amount(self, ocr):
+        from PIL import Image
+        from poker_engine.adb_pilot import minimum
+        screen = Image.new("RGB", (360, 800))
+        ocr.side_effect = [
+            [dict(text="Min", confidence=.95), dict(text="Cancel", confidence=.95)],
+            [dict(text="2", confidence=.95)],
+            [dict(text="3.25", confidence=.95)],
+        ]
+        self.assertFalse(minimum(screen, 200))
+
     @patch("poker_engine.adb_pilot.ocr_crop")
     def test_never_tap_preselection(self, ocr):
         from PIL import Image
