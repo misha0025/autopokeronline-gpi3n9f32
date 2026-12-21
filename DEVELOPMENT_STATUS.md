@@ -107,3 +107,11 @@ Continuation bets remain disabled because the stream does not yet expose a verif
 - A public raise maps to a wide range (about 84% for the first observed raise); repeated raises widen further, capped at 98%. Calls also retain a wide range.
 - Estimates are street-specific and still use only public actions. This encodes the low chip-cost / high aggression environment without assuming every shove is random.
 - This is an explicit exploitable-pool hypothesis, not a measured win-rate improvement. Validate with matched-seed holdout simulations and live hand logs before tightening or widening further.
+
+
+## Aggressive free-play opponent model refinement
+
+- Replaced the simple raise-count heuristic with a Beta-smoothed, street-specific raise-frequency estimate (Beta(3,5) prior).
+- Unknown opponents retain the loose 72% prior. A single observed raise widens the estimate, repeated raises widen it further, and mixed calls/folds/checks moderate the estimate instead of treating every historical raise as a permanent aggression label.
+- Call-heavy streets use a separate wide-call estimate; observations on one street do not contaminate another street's range.
+- Added tests for mixed actions and street isolation. These changes improve the model's calibration logic, but no win-rate claim is made until the full suite and matched-seed holdout simulations are run.
