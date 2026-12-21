@@ -35,6 +35,7 @@ class Pilot:
         t = self.table
         self.tick(at)
         previous_user = None
+        previous_modes = dict(t.modes)
         changed_seat = None
         if name == "p":
             try:
@@ -54,7 +55,8 @@ class Pilot:
                     opponent_seat = int(key)
                 except (TypeError, ValueError):
                     continue
-                action = {3: "fold", 4: "check", 5: "call", 6: "raise"}.get(value)
+                action = ({3: "fold", 4: "check", 5: "call", 6: "raise"}.get(value)
+                          if previous_modes.get(opponent_seat) != value else None)
                 if action and opponent_seat != t.hero:
                     self.opponent_models.setdefault(opponent_seat, OpponentModel()).observe(action, street)
         if error or name in ("connect", "disconnect", "game", "restore", "order", "game_reset"):
