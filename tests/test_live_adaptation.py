@@ -25,6 +25,7 @@ class LiveAdaptationTests(unittest.TestCase):
 
     def test_blinds_derive_button_and_preflop_position(self):
         t = self.make_table()
+        self.assertEqual(t.blinds, {50: 1, 100: 2})
         self.assertEqual(t.dealer, 0)
         state = t.state()
         self.assertEqual(state["dealer_seat"], 0)
