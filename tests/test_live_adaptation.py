@@ -31,6 +31,18 @@ class LiveAdaptationTests(unittest.TestCase):
         self.assertEqual(state["position"], 4)
         self.assertEqual(state["players"], 5)
 
+    def test_open_lobby_player_change_resets_seat_read_and_mode_baseline(self):
+        rows = []
+        pilot = Pilot(lambda *a, **k: rows.append((a, k)), 10000, 10000, replay=True)
+        pilot.table = self.make_table()
+        pilot.opponent_models[1] = __import__("poker_engine.opponents", fromlist=["OpponentModel"]).OpponentModel()
+        pilot.observed_opponent_modes[1] = 6
+
+        pilot.event(2.0, "p", {"p": 1, "user": {"id": 777}})
+
+        self.assertNotIn(1, pilot.opponent_models)
+        self.assertNotIn(1, pilot.observed_opponent_modes)
+
     def test_public_mode_actions_update_opponent_model_once(self):
         rows = []
         pilot = Pilot(lambda *a, **k: rows.append((a, k)), 10000, 10000, replay=True)
