@@ -13,7 +13,7 @@ def _equity_estimate(hero, board, opponents, ranges, seed, trials, boundaries=()
     """Refine Monte Carlo only when the first estimate is close to a decision edge."""
     first = equity(hero, board, opponents=opponents, trials=trials,
                    seed=seed, ranges=ranges)
-    if not boundaries or min(abs(first.share - edge) for edge in boundaries) > .03:
+    if not boundaries or min(abs(first.share - edge) for edge in boundaries) > .025:
         return first.share
     extra_trials = max(300, trials * 2)
     extra = equity(hero, board, opponents=opponents, trials=extra_trials,
