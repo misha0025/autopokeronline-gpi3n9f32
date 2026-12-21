@@ -100,11 +100,16 @@ class Table:
             return str(exc) if isinstance(exc, ValueError) else "unknown_schema"
 
     def apply(self, at, name, o):
-        if name in ("connect", "disconnect", "authorized"):
+        if name in ("connect", "disconnect"):
             self.leave()
             self.account = None
-            if name == "authorized":
-                self.account = integer(o["id"])
+        elif name == "authorized":
+            account = integer(o["id"])
+            # Authorization may arrive after the game/table snapshot. Preserve
+            # that state on first authorization; reset only on account switch.
+            if self.account is not None and self.account != account:
+                self.leave()
+            self.account = account
         elif name == "game":
             self.leave()
             if (o["bet"], o["players"], o["type"], o["limits"]) != (100, 5, 1, 3):
