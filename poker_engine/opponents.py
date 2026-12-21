@@ -22,12 +22,16 @@ class OpponentModel:
     def range_fraction(self, street):
         if street not in range(4):
             raise ValueError("Invalid street")
-        # A weak prior keeps a single observation from collapsing the range.
-        aggression = (2 + self.raises) / (6 + self.actions)
+        # Free-to-play prior: raises and calls are substantially wider because
+        # chip cost is low and observed opponents often continue with weak hands.
+        # fraction is the share of all starting hands retained by top_range();
+        # larger values therefore mean a looser, wider opponent range.
         raises = self.street_raises.get(street, 0)
         calls = self.street_calls.get(street, 0)
+        aggression = (2 + self.raises) / (6 + self.actions)
         if raises:
-            return min(.95, max(.18, .38 + .65 * aggression - .10 * (raises - 1)))
+            return min(.98, .76 + .08 * (raises - 1) + .08 * aggression)
         if calls:
-            return min(.98, .60 + .55 * aggression)
-        return .90
+            return min(.92, .68 + .10 * aggression)
+        # Unknown opponents start loose rather than being assumed tight.
+        return .72
