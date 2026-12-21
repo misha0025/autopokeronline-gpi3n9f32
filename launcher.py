@@ -129,20 +129,14 @@ def main():
             if accepted:
                 time.sleep(1)
                 continue
-            # The buy-in dialog uses a horizontal slider. Move it to the far
-            # right, then OCR-verify the displayed amount before confirming.
-            # Coordinates are in the launcher's normalized 360x800 space.
-            # The slider track is below the value label; y=392 hits above it
-            # on this dialog, leaving the default 60-chip value unchanged.
-            tap(280, 426)
-            image = screen()
+            # Keep the game's offered default buy-in (currently 60 chips).
+            # Never move the slider: verify the displayed amount before accepting.
             from poker_engine.reader import ocr_crop
-            values = [row["text"].strip() for row in ocr_crop(image, (78, 395, 285, 455), 5)
-                      if row["confidence"] >= .85]
-            if not any(value == "200" or value.endswith("200") for value in values):
-                raise RuntimeError(f"Could not verify maximum 200-chip stack after moving slider (OCR: {values}).")
+            values = [row["text"].strip() for row in ocr_crop(image, BOXES["stack_value"], 6)
+                      if row["confidence"] >= .80]
+            if not any(value == "60" for value in values):
+                raise RuntimeError(f"Unexpected default buy-in; refusing to change it (OCR: {values}).")
             verify_table_blinds(image)
-            # OK button is below the slider, not on the slider track.
             tap(235, 486)
             accepted = True
             continue
