@@ -103,7 +103,7 @@ def main():
         from poker_engine.reader import ocr_crop
 
         modal = image.crop((35, 335, 330, 465)).resize((59, 26))
-        pixels = list(modal.getdata())
+        pixels = list(modal.get_flattened_data())
         white_ratio = sum(1 for r, g, b in pixels
                           if min(r, g, b) >= 185 and max(r, g, b) >= 205) / len(pixels)
         if white_ratio < .62:
@@ -210,11 +210,48 @@ def main():
             # Blinds were already verified from the lobby row or saved table
             # configuration. The buy-in modal covers the table header, so do
             # not attempt to OCR blinds through this dialog.
-            print("Buy-in dialog verified: accepting offered 60 chips.")
-            tap(235, 431)
+            print("Buy-in dialog verified: accepting offered 60 chips.", flush=True)
+            # Do not silently assume the tap worked. Re-screenshot and only
+            # retry while the same verified 60-chip dialog is still present.
+            dialog_closed = False
+            for tap_attempt in range(1, 4):
+                tap(235, 431)
+                post_tap = screen()
+                if not stack_dialog_visible(post_tap):
+                    dialog_closed = True
+                    print(f"Buy-in dialog closed after OK tap {tap_attempt}/3.", flush=True)
+                    image = post_tap
+                    break
+                retry_values = []
+                for scale in (4, 6, 8):
+                    retry_values.extend(
+                        row["text"].strip()
+                        for row in ocr_crop(post_tap, BOXES["stack_value"], scale)
+                        if row["confidence"] >= .45
+                    )
+                if not any(value.replace("O", "0").replace("o", "0") == "60"
+                           for value in retry_values):
+                    raise RuntimeError(
+                        f"Buy-in dialog remains but offered amount is no longer verified: "
+                        f"{retry_values}; refusing another tap."
+                    )
+                print(f"Buy-in dialog still visible; verified OK retry {tap_attempt}/3.", flush=True)
+            if not dialog_closed:
+                raise RuntimeError("Buy-in OK did not dismiss the verified dialog after 3 taps.")
             created = True
             accepted = True
+            seat_pending = False
+            print("Buy-in accepted; waiting for table/lobby transition.", flush=True)
             continue
+        if accepted and args.prefer_opened:
+            from poker_engine.lobby import opened
+            if opened(image):
+                print("Buy-in closed to lobby; resuming table search.", flush=True)
+                created = accepted = False
+                seat_pending = False
+                searching = True
+                tried_opened = True
+                continue
         if matches(image, "table_deck", 5):
             from poker_engine.lobby import spectator, empty_seat
             verify_table_blinds(image)
