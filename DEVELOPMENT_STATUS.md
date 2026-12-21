@@ -68,3 +68,12 @@ V5 доступна в локальном симуляторе через `--ver
 ## Живой замер действий
 
 Контроллер на столе 0.50/1 выполнил три Check, два Call и один Fold. Все шесть действий подтверждены по реакции приложения. Пять нажатий отправлены в пределах 1.42 с после появления кнопок. Первый Check потребовал добавления образца карты во время хода и занял около 11 с. Максимальный интервал кадров составил 365 мс за 180 секунд. Подробности и кадры указаны в WORK_LOG.md.
+
+
+## Live strategy adaptation
+
+Live Pilot now learns only from public opponent state transitions: mode 3/4/5/6 are interpreted as fold/check/call/raise. A model updates only when a status changes, is keyed by seat, and resets when that seat's player ID changes. Active opponents' estimated ranges are passed into strategy v2.
+
+Position is inferred only after both 0.50/1 blinds are observed at the start of a hand and their seats are adjacent in the five-seat table. The button is inferred from the small-blind seat; if evidence is incomplete, position remains unknown and the strategy uses a neutral middle position. Clockwise seat numbering is an assumption to verify against a live hand.
+
+Continuation bets remain disabled because the stream does not yet expose a verified preflop-aggressor marker. Raise sizing remains Min because a larger-size panel profile has not been validated. Tests for position inference and public-action adaptation were added but still need to be run in the local virtual environment.
