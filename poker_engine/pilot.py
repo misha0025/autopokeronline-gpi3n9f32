@@ -48,11 +48,12 @@ class Pilot:
         if changed_seat is not None:
             current_user = t.player_ids.get(changed_seat)
             if previous_user != current_user:
-                # Open-lobby seats are transient: never carry reads from the
-                # departing player to the newcomer occupying the same seat.
+                # Seat identity is authoritative. Drop the old profile even
+                # when the new occupant has no public mode yet.
                 self.opponent_models.pop(changed_seat, None)
                 self.observed_opponent_modes.pop(changed_seat, None)
-        # Player identity packets must never be interpreted as action updates.
+        # Player identity packets are not action packets. Also avoid leaving a
+        # stale baseline when the seat becomes empty.
         if name == "p":
             return
         if name == "mode" and not error:
@@ -67,13 +68,13 @@ class Pilot:
                 # Create the seat model as soon as we see a public status;
                 # count an action only when a known prior status changes.
                 model = self.opponent_models.setdefault(opponent_seat, OpponentModel())
-                previous = self.observed_opponent_modes.get(opponent_seat)
-                if previous is None:
-                    previous = previous_modes.get(opponent_seat)
-                action = ({3: "fold", 4: "check", 5: "call", 6: "raise"}.get(value)
-                          if previous is not None and previous != value else None)
+                previous = self.observed_opponent_modes.get(
+                    opponent_seat, previous_modes.get(opponent_seat)
+                )
+                action_by_mode = {3: "fold", 4: "check", 5: "call", 6: "raise"}
+                action = action_by_mode.get(value) if previous is not None and previous != value else None
                 self.observed_opponent_modes[opponent_seat] = value
-                if action:
+                if action is not None:
                     model.observe(action, street)
         if name in ("connect", "disconnect", "game", "restore", "order", "game_reset"):
             self.observed_opponent_modes.clear()
