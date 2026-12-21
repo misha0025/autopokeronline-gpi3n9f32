@@ -48,9 +48,11 @@ def buttons(image, state, action):
             text = row["text"].strip()
             if row["confidence"] < .72 or not lo < row["x"] < hi:
                 continue
-            if text == label:
+            aliases = {"chei": "check", "chek": "check", "cal": "call"}
+            normalized = aliases.get(text.casefold(), text.casefold())
+            if normalized == label.casefold():
                 return True
-            if fuzzy and SequenceMatcher(None, text.casefold(), label.casefold()).ratio() >= .78:
+            if fuzzy and SequenceMatcher(None, normalized, label.casefold()).ratio() >= .78:
                 return True
         return False
 
