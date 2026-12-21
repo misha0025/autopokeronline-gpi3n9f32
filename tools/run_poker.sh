@@ -87,8 +87,29 @@ while (( STOP == 0 )); do
   if (( STOP != 0 )); then
     break
   fi
-  echo "Pilot exited (status $STATUS). Reopening app/table in 15s..."
-  sleep 15
+
+  echo "Pilot exited (status $STATUS). Closing Poker Online before recovery..."
+  # Fully stop only the poker app; keep the same Pixel_8 emulator alive.
+  # This clears stale table/lobby state before the next launcher attempt.
+  if "$ADB" -s "$SERIAL" shell am force-stop com.rstgames.poker; then
+    echo "Poker Online force-stopped."
+  else
+    echo "Warning: could not force-stop Poker Online; will retry after recovery delay." >&2
+  fi
+
+  # Verify the app process is no longer present when Android reports it.
+  for _ in {1..10}; do
+    if ! "$ADB" -s "$SERIAL" shell pidof com.rstgames.poker 2>/dev/null | tr -d '\r' | grep -q '[0-9]'; then
+      break
+    fi
+    sleep 1
+  done
+
+  if (( STOP != 0 )); then
+    break
+  fi
+  echo "Waiting 20 seconds before reopening Poker Online..."
+  sleep 20
 done
 
 echo "Poker supervisor stopped."
