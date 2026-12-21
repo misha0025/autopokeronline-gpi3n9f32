@@ -72,7 +72,7 @@ class Table:
         # event is delivered. Accept blind-sized contributions only before
         # the first action/board, and freeze inference once a mode arrives.
         if (contribution in (50, 100) and not self.board
-                and self.turn_at is None and (self.blind_window or not self.modes)):
+                and self.turn_at is None and not any(m in (3, 4, 5, 6) for m in self.modes.values())):
             self.blinds[contribution] = p
             self.infer_dealer()
         self.bets[p] = contribution
