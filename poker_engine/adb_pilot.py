@@ -31,28 +31,44 @@ def wait_for_ui(plan, valid, drain, delay=UI_SETTLE_SECONDS,
 
 
 def buttons(image, state, action):
-    """Recognize the actionable row without requiring every label to OCR perfectly."""
+    """Recognize only the requested action; tolerate common OCR substitutions."""
+    from difflib import SequenceMatcher
+
     if image.size != (360, 800):
         return False
     rows = ocr_crop(image, BUTTONS)
-    middle = "Call" if state["call_cents"] else "Check"
     labels = {row["text"].strip() for row in rows}
-    # These indicate a different interaction mode (pre-selection / raise panel).
-    if any("/" in s or "Any" in s or s in {"Cancel", "Min", "Max"} for s in labels):
+    # A slash label or Cancel/Min/Max means a modal/preset panel is still open.
+    # "Call Any" is a persistent side option in this app, not a modal warning.
+    if any("/" in s or s in {"Cancel", "Min", "Max"} for s in labels):
         return False
 
-    def has(label, lo, hi):
-        return any(r["confidence"] >= .75 and r["text"].strip() == label
-                   and lo < r["x"] < hi for r in rows)
+    def has(label, lo, hi, fuzzy=False):
+        for row in rows:
+            text = row["text"].strip()
+            if row["confidence"] < .72 or not lo < row["x"] < hi:
+                continue
+            if text == label:
+                return True
+            if fuzzy and SequenceMatcher(None, text.casefold(), label.casefold()).ratio() >= .78:
+                return True
+        return False
 
-    center_ok = has(middle, .34, .66)
-    left_anchor = has("Fold", 0, .34)
-    right_action = has("Raise", .66, 1) or has("Bet", .66, 1)
+    # Fold is a separate left-hand button; it does not depend on the center
+    # Call/Check label being present or on the always-visible Call Any option.
+    if action == "fold":
+        return has("Fold", 0, .34, fuzzy=True)
+
+    left_anchor = has("Fold", 0, .34, fuzzy=True)
+    if action == "check":
+        return has("Check", .34, .66, fuzzy=True) and left_anchor
+    if action == "call":
+        return has("Call", .34, .66, fuzzy=True) and left_anchor
     if action == "raise":
-        return center_ok and right_action
-    # Fold is sometimes missed by OCR on the narrow left button. For check/call
-    # require the exact center action plus at least one side anchor.
-    return center_ok and (left_anchor or right_action)
+        middle = "Call" if state["call_cents"] else "Check"
+        return (has(middle, .34, .66, fuzzy=True) and
+                (has("Raise", .66, 1, fuzzy=True) or has("Bet", .66, 1, fuzzy=True)))
+    return False
 
 
 def minimum(image, target):
@@ -67,7 +83,7 @@ def minimum(image, target):
     # The Min preset is the second row from the bottom of the panel. Its
     # amount sits immediately below the label (not in the old 690..717 crop).
     options = words((187, 645, 275, 778), 5)
-    min_amount = words((202, 698, 265, 739), 6)
+    min_amount = words((202, 680, 265, 710), 6)
     slider_amount = words((285, 420, 346, 465), 6)
     try:
         return ("Min" in options and "Cancel" in options
