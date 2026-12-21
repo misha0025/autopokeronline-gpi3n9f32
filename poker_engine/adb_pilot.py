@@ -15,7 +15,7 @@ from .reader import number, ocr_crop
 
 BUTTONS = (0, 709, 360, 778)
 PANEL = (187, 398, 360, 779)
-UI_SETTLE_SECONDS = 0.5
+UI_SETTLE_SECONDS = 1.0
 
 
 def wait_for_ui(plan, valid, drain, delay=UI_SETTLE_SECONDS,
@@ -165,17 +165,17 @@ def live(pilot, device, args):
                     and t.turn_at is not None and 0 <= now-t.turn_at < 3
                     and current == plan[1])
 
-        def retry_pause(plan, attempt, reason):
-            # A retry is a new UI observation after a real 500ms pause.
-            # Keep draining packets during the pause; never send another tap.
-            until = time.monotonic() + 0.5
+        def retry_pause(plan, attempt, reason, attempt_started):
+            # Each retry cycle takes at least one full second, including cases
+            # where the freshness guard aborts the UI wait early.
+            until = attempt_started + 1.0
             while time.monotonic() < until:
                 drain()
                 if pilot.plan is not plan or pilot.pending is not None:
                     return False
                 time.sleep(min(.02, max(0, until - time.monotonic())))
             pilot.log("ui_retry", turn=plan[0], attempt=attempt,
-                      reason=reason, retry_delay_ms=500)
+                      reason=reason, retry_delay_ms=1000)
             return True
 
         def guarded_tap(plan, panel):
@@ -183,35 +183,36 @@ def live(pilot, device, args):
             box = PANEL if panel else BUTTONS
 
             for attempt in range(5):
-                # Wait 500ms for Android to render, draining packets throughout.
+                attempt_started = time.monotonic()
+                # Give Android a full second to render, draining packets throughout.
                 # A failed readiness check retries observation, never a blind tap.
                 ready = wait_for_ui(plan, valid, drain, delay=0.5)
                 if pilot.plan is not plan or pilot.pending is not None or pilot.table.turn != turn:
                     return False
                 if not ready:
-                    if not retry_pause(plan, attempt + 1, "freshness_or_plan_guard"):
+                    if not retry_pause(plan, attempt + 1, "freshness_or_plan_guard", attempt_started):
                         return False
                     continue
 
                 if not valid(plan):
-                    if not retry_pause(plan, attempt + 1, "state_changed"):
+                    if not retry_pause(plan, attempt + 1, "state_changed", attempt_started):
                         return False
                     continue
                 image = device.screen()
                 ok = minimum(image, state["bounds"][0]) if panel else buttons(image, state, action)
                 if not ok:
-                    if not retry_pause(plan, attempt + 1, "controls_not_visible"):
+                    if not retry_pause(plan, attempt + 1, "controls_not_visible", attempt_started):
                         return False
                     continue
 
                 device.foreground()
                 last = device.screen()
                 if last.size != image.size or last.crop(box).tobytes() != image.crop(box).tobytes():
-                    if not retry_pause(plan, attempt + 1, "controls_changed_during_check"):
+                    if not retry_pause(plan, attempt + 1, "controls_changed_during_check", attempt_started):
                         return False
                     continue
                 if not valid(plan):
-                    if not retry_pause(plan, attempt + 1, "turn_no_longer_fresh"):
+                    if not retry_pause(plan, attempt + 1, "turn_no_longer_fresh", attempt_started):
                         return False
                     continue
 
