@@ -85,7 +85,7 @@ def main():
             else:
                 live(pilot, Device(args.serial), args)
         except KeyboardInterrupt:
-            print("\\nStopped by user; restoring emulator network and closing log...", flush=True)
+            print("\nStopped by user; restoring emulator network and closing log...", flush=True)
         finally:
             if pilot.pending:
                 pilot.outcome("interrupted", time.time())
