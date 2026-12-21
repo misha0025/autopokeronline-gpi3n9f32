@@ -23,9 +23,9 @@ BOXES = {
     "private": (19, 606, 62, 650),
     "buyin": (242, 55, 345, 103),
     "stack_dialog": (60, 295, 300, 455),
-    # Tight crop around the centered 60 label; excludes the balance (945),
-    # title text and slider track that contaminated the previous OCR region.
-    "stack_value": (150, 352, 174, 375),
+    # The 60 label sits immediately above the slider, around x=182/y=394
+    # in the normalized 360x800 screenshot. Keep the title and balance out.
+    "stack_value": (168, 378, 198, 410),
     "table_deck": (145, 29, 215, 81),
     "create_tab": (271, 758, 359, 775),
 }
