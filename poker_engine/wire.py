@@ -222,7 +222,7 @@ class Table:
         stack = self.stacks.get(p)
         if price and (stack is None or price > stack):
             raise ValueError("unknown_stack_or_all_in")
-        position_index = 0
+        position_index = None
         if self.dealer is not None:
             if self.board:
                 order = [(self.dealer + offset) % 5 for offset in (1, 2, 3, 4, 0)]
