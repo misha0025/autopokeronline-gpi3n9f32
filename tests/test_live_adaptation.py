@@ -33,6 +33,7 @@ class LiveAdaptationTests(unittest.TestCase):
         rows = []
         pilot = Pilot(lambda *a, **k: rows.append((a, k)), 10000, 10000, replay=True)
         pilot.table = self.make_table()
+        pilot.attempted = pilot.table.turn
         pilot.event(2.0, "mode", {"1": 6})
         model = pilot.opponent_models[1]
         self.assertEqual(model.raises, 1)
