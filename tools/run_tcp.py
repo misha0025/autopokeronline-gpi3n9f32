@@ -42,7 +42,7 @@ def brief(kind, fields):
     if kind == "open_panel":
         return f"PANEL     T{turn} | opening raise controls"
     if kind == "ui_retry":
-        return f"UI RETRY  T{turn} | {fields.get('attempt', '?')}/5 | {fields.get('reason', '')}"
+        return f"UI RETRY  T{turn} | {fields.get('attempt', '?')}/20 | {fields.get('reason', '')}"
     return None
 
 def main():
