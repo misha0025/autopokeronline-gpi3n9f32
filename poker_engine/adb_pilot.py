@@ -182,7 +182,7 @@ def live(pilot, device, args):
             turn, state, action, cost = plan
             box = PANEL if panel else BUTTONS
 
-            for attempt in range(5):
+            for attempt in range(20):
                 attempt_started = time.monotonic()
                 # Give Android a full second to render, draining packets throughout.
                 # A failed readiness check retries observation, never a blind tap.
