@@ -4,6 +4,7 @@ import time
 from .confirmation import ServerAck
 from .control import network_action
 from .wire import Table
+from .opponents import OpponentModel
 
 
 class Pilot:
@@ -14,6 +15,7 @@ class Pilot:
         self.pending = self.plan = self.blocked = None
         self.attempted = self.sent = self.confirmed = 0
         self.last_sent_turn = 0
+        self.opponent_models = {}
 
     def outcome(self, status, at, mode=None):
         ack = self.pending
@@ -32,7 +34,29 @@ class Pilot:
     def event(self, at, name, obj):
         t = self.table
         self.tick(at)
+        previous_user = None
+        changed_seat = None
+        if name == "p":
+            try:
+                changed_seat = int(obj["p"])
+                previous_user = t.player_ids.get(changed_seat)
+            except (KeyError, TypeError, ValueError):
+                pass
         error = t.update(at, name, obj)
+        if changed_seat is not None:
+            current_user = t.player_ids.get(changed_seat)
+            if previous_user != current_user:
+                self.opponent_models.pop(changed_seat, None)
+        if name == "mode" and not error:
+            street = 0 if not t.board else 1 if len(t.board) == 3 else 2 if len(t.board) == 4 else 3
+            for key, value in obj.items():
+                try:
+                    opponent_seat = int(key)
+                except (TypeError, ValueError):
+                    continue
+                action = {3: "fold", 4: "check", 5: "call", 6: "raise"}.get(value)
+                if action and opponent_seat != t.hero:
+                    self.opponent_models.setdefault(opponent_seat, OpponentModel()).observe(action, street)
         if error or name in ("connect", "disconnect", "game", "restore", "order", "game_reset"):
             self.log("state", at=at, event=name if not error else "invalid",
                      hand=t.hand, seat=t.hero, reason=obj.get("reason") if name == "disconnect" else error)
@@ -51,13 +75,21 @@ class Pilot:
             state = t.state()
             if not self.replay and not 0 <= time.time()-at < 1:
                 raise ValueError("stale_event")
-            action, cost = network_action(state, self.calls, self.raises)
+            active_opponents = sorted((t.dealt - t.folded) - {t.hero})
+            street = 0 if not t.board else 1 if len(t.board) == 3 else 2 if len(t.board) == 4 else 3
+            range_fractions = [
+                self.opponent_models.setdefault(s, OpponentModel()).range_fraction(street)
+                for s in active_opponents
+            ]
+            action, cost = network_action(state, self.calls, self.raises,
+                                          range_fractions=range_fractions)
         except ValueError as exc:
             self.log("skip", turn=t.turn, at=at, reason=str(exc))
             return
         self.plan = (t.turn, state, action, cost)
         self.log("decision", turn=t.turn, hand=t.hand, at=at, state=state,
-                 action=action, cost=cost)
+                 action=action, cost=cost, range_fractions=range_fractions,
+                 position=state.get("position"), dealer_seat=state.get("dealer_seat"))
 
     def register(self, at, action, cost, **details):
         t = self.table
