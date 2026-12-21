@@ -23,7 +23,9 @@ BOXES = {
     "private": (19, 606, 62, 650),
     "buyin": (242, 55, 345, 103),
     "stack_dialog": (60, 295, 300, 455),
-    "stack_value": (140, 345, 220, 400),
+    # Tight crop around the centered 60 label; excludes the balance (945),
+    # title text and slider track that contaminated the previous OCR region.
+    "stack_value": (150, 352, 174, 375),
     "table_deck": (145, 29, 215, 81),
     "create_tab": (271, 758, 359, 775),
 }
@@ -181,31 +183,30 @@ def main():
             from poker_engine.reader import ocr_crop
             values = []
             verified_default = False
-            # The number is small and anti-aliased; OCR can miss it on the
-            # first frame. Sample a wider crop at several scales before failing.
+            # Read only the number printed above the slider. The balance and
+            # title are deliberately outside this crop, so "945" cannot be
+            # mistaken for the offered buy-in.
             for sample in range(8):
                 if sample:
-                    time.sleep(.35)
+                    time.sleep(.25)
                     image = screen()
                 values = []
-                for scale in (4, 6, 8):
+                for scale in (6, 8, 10, 12):
                     rows = ocr_crop(image, BOXES["stack_value"], scale)
                     for row in rows:
-                        if row["confidence"] < .45:
-                            continue
                         token = row["text"].strip().replace("O", "0").replace("o", "0")
-                        if token == "60":
+                        values.append((token, round(row["confidence"], 2)))
+                        if token == "60" and row["confidence"] >= .35:
                             verified_default = True
                             break
-                        values.append(row["text"].strip())
                     if verified_default:
                         break
                 if verified_default:
                     break
             if not verified_default:
                 raise RuntimeError(
-                    f"Could not verify the offered 60-chip buy-in after 8 OCR samples; "
-                    f"refusing to touch slider or buttons (OCR: {values})."
+                    f"Could not read 60 in the isolated slider-value area after 8 samples; "
+                    f"no UI tap was sent (OCR: {values})."
                 )
             # Blinds were already verified from the lobby row or saved table
             # configuration. The buy-in modal covers the table header, so do
