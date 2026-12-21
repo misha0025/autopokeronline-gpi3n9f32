@@ -47,7 +47,7 @@ def action_for_state(state, opponents, remaining_call_cents):
     raise ValueError("Unsupported action")
 
 
-def network_action(state, call_budget, raise_budget):
+def network_action(state, call_budget, raise_budget, range_fractions=None):
     """Strategy v2 with an optional, verified Min raise. Return action and debit."""
     from .strategy_v2 import decide
     lo, hi = state["bounds"] or (None, None)
@@ -58,7 +58,9 @@ def network_action(state, call_budget, raise_budget):
         lo = hi = None
     opponents = state["opponents"]
     decision = decide(state["hero"], state["board"], opponents, state["pot_cents"],
-                      price, lo, hi, trials=300, players=opponents+1)
+                      price, lo, hi, trials=300, players=state.get("players", opponents+1),
+                      position=state.get("position", 0) or 0,
+                      range_fractions=range_fractions)
     if decision.action == "raise" and lo and decision.amount == lo:
         return "raise", lo - paid
     if decision.action == "call":
