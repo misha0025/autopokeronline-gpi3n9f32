@@ -48,7 +48,10 @@ class Pilot:
         if changed_seat is not None:
             current_user = t.player_ids.get(changed_seat)
             if previous_user != current_user:
+                # Open-lobby seats are transient: never carry reads from the
+                # departing player to the newcomer occupying the same seat.
                 self.opponent_models.pop(changed_seat, None)
+                self.observed_opponent_modes.pop(changed_seat, None)
         if name == "mode" and not error:
             street = 0 if not t.board else 1 if len(t.board) == 3 else 2 if len(t.board) == 4 else 3
             for key, value in obj.items():
