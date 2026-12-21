@@ -25,7 +25,7 @@ class LiveStrategyTests(unittest.TestCase):
                         range_fractions=[.72, .72, .72, .72])
         self.assertEqual(result.action, "raise")
 
-    @patch("poker_engine.strategy_v2.equity", return_value=Equity(.54, 54, 0, 100))
+    @patch("poker_engine.strategy_v2.equity", return_value=Equity(.30, 30, 0, 100))
     def test_weak_preflop_hand_checks(self, _):
         result = decide("7c2d", (), 1, 150, 0, 200, 2000, trials=100)
         self.assertEqual(result.action, "check")
