@@ -201,6 +201,11 @@ def live(pilot, device, args):
                 image = device.screen()
                 ok = minimum(image, state["bounds"][0]) if panel else buttons(image, state, action)
                 if not ok:
+                    observed = [{"text": row["text"], "confidence": round(row["confidence"], 2),
+                                 "x": round(row["x"], 3), "y": round(row["y"], 3)}
+                                for row in ocr_crop(image, BUTTONS)]
+                    pilot.log("ui_controls", turn=turn, attempt=attempt + 1,
+                              expected=action, observed=observed)
                     if not retry_pause(plan, attempt + 1, "controls_not_visible", attempt_started):
                         return False
                     continue
