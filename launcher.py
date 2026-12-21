@@ -115,8 +115,15 @@ def main():
             if accepted:
                 time.sleep(1)
                 continue
-            if not matches(image, "stack_value", 5):
-                raise RuntimeError("Stack differs from the saved 60 chips. Select it manually.")
+            # The buy-in dialog uses a horizontal slider. Move it to the far
+            # right, then OCR-verify the displayed amount before confirming.
+            tap(278, 392)
+            image = screen()
+            from poker_engine.reader import ocr_crop
+            values = [row["text"].strip() for row in ocr_crop(image, (78, 352, 285, 418), 5)
+                      if row["confidence"] >= .90]
+            if "200" not in values:
+                raise RuntimeError(f"Could not verify maximum 200-chip stack (OCR: {values}).")
             verify_table_blinds(image)
             tap(235, 449)
             accepted = True
