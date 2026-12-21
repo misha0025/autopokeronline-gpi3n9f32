@@ -34,6 +34,14 @@ class LiveStrategyTests(unittest.TestCase):
         result = decide("AsKd", "Ah7c2d", 1, 700, 300, None, None, trials=100)
         self.assertEqual(result.action, "fold")
 
+    @patch("poker_engine.strategy_v2.equity", side_effect=[
+        Equity(.31, 31, 0, 100), Equity(.34, 68, 0, 200)
+    ])
+    def test_refines_estimate_near_call_boundary(self, estimate):
+        result = decide("AsKd", "Ah7c2d", 1, 700, 300, None, None, trials=100)
+        self.assertEqual(result.action, "call")
+        self.assertEqual(estimate.call_count, 2)
+
 
 if __name__ == "__main__":
     unittest.main()
