@@ -95,6 +95,16 @@ def main():
         return (all(part in joined for part in title_parts)
                 and cancel and ok)
 
+    def removed_game_dialog_visible(image):
+        # Android alert shown when a previously listed lobby game/table expires.
+        from poker_engine.reader import ocr_crop
+        rows = ocr_crop(image, (28, 330, 332, 470), 4)
+        texts = [row["text"].strip().casefold() for row in rows
+                 if row["confidence"] >= .58]
+        joined = " ".join(texts)
+        return ("removed" in joined and "finished" in joined
+                and "game" in joined and "ok" in joined)
+
     def verify_table_blinds(image):
         from poker_engine.reader import read_blinds
         try:
@@ -128,6 +138,13 @@ def main():
     deadline = time.monotonic() + 90
     while time.monotonic() < deadline:
         image = screen()
+        if removed_game_dialog_visible(image):
+            print("Lobby alert: expired game/table; dismissing OK.")
+            # Alert's OK button, normalized to the 360x800 reference frame.
+            tap(294, 388)
+            searching = False
+            tried_opened = False
+            continue
         if stack_dialog_visible(image):
             # A buy-in dialog may already be open when the launcher attaches
             # to an existing table/session. It is safe to accept the game's
