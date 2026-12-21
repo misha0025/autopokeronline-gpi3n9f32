@@ -57,10 +57,13 @@ def network_action(state, call_budget, raise_budget, range_fractions=None):
             not price < lo - paid <= raise_budget or lo >= hi):
         lo = hi = None
     opponents = state["opponents"]
+    players = state.get("players", opponents + 1)
+    position = state.get("position")
+    if position is None:
+        position = (players - 1) // 2
     decision = decide(state["hero"], state["board"], opponents, state["pot_cents"],
-                      price, lo, hi, trials=300, players=state.get("players", opponents+1),
-                      position=state.get("position", 0) or 0,
-                      range_fractions=range_fractions)
+                      price, lo, hi, trials=300, players=players,
+                      position=position, range_fractions=range_fractions)
     if decision.action == "raise" and lo and decision.amount == lo:
         return "raise", lo - paid
     if decision.action == "call":
