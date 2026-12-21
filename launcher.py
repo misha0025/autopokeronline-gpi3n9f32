@@ -96,14 +96,34 @@ def main():
                 and cancel and ok)
 
     def removed_game_dialog_visible(image):
-        # Android alert shown when a previously listed lobby game/table expires.
+        # Fail closed: OCR fragments from lobby rows must never trigger a tap.
+        # The real Android alert is a centered white rectangular modal over a
+        # dimmed game screen, with the full message and a separate OK button.
+        from difflib import SequenceMatcher
         from poker_engine.reader import ocr_crop
-        rows = ocr_crop(image, (28, 330, 332, 470), 4)
-        texts = [row["text"].strip().casefold() for row in rows
-                 if row["confidence"] >= .58]
-        joined = " ".join(texts)
-        return ("removed" in joined and "finished" in joined
-                and "game" in joined and "ok" in joined)
+
+        modal = image.crop((35, 335, 330, 465)).resize((59, 26))
+        pixels = list(modal.getdata())
+        white_ratio = sum(1 for r, g, b in pixels
+                          if min(r, g, b) >= 185 and max(r, g, b) >= 205) / len(pixels)
+        if white_ratio < .62:
+            return False
+
+        # Require the message itself in the message band, not scattered
+        # matches from player names/table rows elsewhere on the screen.
+        message_rows = ocr_crop(image, (48, 350, 305, 415), 5)
+        message = " ".join(row["text"].strip().casefold()
+                           for row in message_rows if row["confidence"] >= .65)
+        expected = "the game was removed or finished"
+        compact = " ".join(message.split())
+        if SequenceMatcher(None, compact, expected).ratio() < .82:
+            return False
+
+        # The OK label must independently appear in the bottom-right button
+        # region of the same modal.
+        button_rows = ocr_crop(image, (275, 375, 315, 420), 6)
+        return any(row["text"].strip().casefold() in {"ok", "0k"}
+                   and row["confidence"] >= .72 for row in button_rows)
 
     def verify_table_blinds(image):
         from poker_engine.reader import read_blinds
@@ -139,8 +159,12 @@ def main():
     while time.monotonic() < deadline:
         image = screen()
         if removed_game_dialog_visible(image):
-            print("Lobby alert: expired game/table; dismissing OK.")
-            # Alert's OK button, normalized to the 360x800 reference frame.
+            # Confirm on a second independent screenshot before touching UI.
+            time.sleep(.35)
+            confirm_image = screen()
+            if not removed_game_dialog_visible(confirm_image):
+                continue
+            print("Lobby alert: verified expired game/table modal; dismissing OK.")
             tap(294, 388)
             searching = False
             tried_opened = False
