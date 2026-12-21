@@ -289,8 +289,8 @@ def live(pilot, device, args):
         while pilot.pending or (args.forever or
                                 (time.monotonic() < deadline and pilot.sent < args.max_actions)):
             drain()
-            if args.forever and time.monotonic() - last_game_event > 240:
-                raise RuntimeError("Game event stream idle for 240s; restarting app/table via supervisor")
+            if args.forever and time.monotonic() - last_game_event > 60:
+                raise RuntimeError("Game event stream idle for 60s; restarting app/table via supervisor")
             if not args.forever and pilot.sent >= args.max_actions and not pilot.pending:
                 break
             if args.execute and pilot.plan and not pilot.pending:
