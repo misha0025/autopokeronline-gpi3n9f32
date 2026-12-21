@@ -166,6 +166,15 @@ class PilotTests(unittest.TestCase):
         ocr.return_value = [dict(text=text, x=x, confidence=1)
                             for x, text in [(.14, "Fold"), (.45, "Call"), (.8, "Raise")]]
         self.assertTrue(buttons(screen, {"call_cents": 50}, "call"))
+        # The narrow Fold label may be missed; center action plus right anchor
+        # is sufficient, while ambiguous/panel labels remain a hard block.
+        ocr.return_value = [dict(text=text, x=x, confidence=conf)
+                            for x, text, conf in [(.45, "Check", .82), (.80, "Bet", .80)]]
+        self.assertTrue(buttons(screen, {"call_cents": 0}, "check"))
+        ocr.return_value = [dict(text="Check", x=.45, confidence=.99)]
+        self.assertFalse(buttons(screen, {"call_cents": 0}, "check"))
+        ocr.return_value = [dict(text=text, x=x, confidence=1)
+                            for x, text in [(.14, "Fold"), (.45, "Call"), (.8, "Raise")]]
         for label in ["Check/Fold", "Call Any", "Cancel"]:
             ocr.return_value.append(dict(text=label, x=.7, confidence=1))
             self.assertFalse(buttons(screen, {"call_cents": 50}, "call"))
