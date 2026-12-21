@@ -13,6 +13,12 @@ class LiveStrategyTests(unittest.TestCase):
         self.assertEqual(result.amount, 200)
 
     @patch("poker_engine.strategy_v2.equity", return_value=Equity(.54, 54, 0, 100))
+    def test_marginal_button_open_is_more_aggressive(self, _):
+        result = decide("AsKd", (), 1, 150, 0, 200, 2000, trials=100,
+                        position=4, players=5)
+        self.assertEqual(result.action, "raise")
+
+    @patch("poker_engine.strategy_v2.equity", return_value=Equity(.54, 54, 0, 100))
     def test_weak_preflop_hand_checks(self, _):
         result = decide("7c2d", (), 1, 150, 0, 200, 2000, trials=100)
         self.assertEqual(result.action, "check")
@@ -27,6 +33,12 @@ class LiveStrategyTests(unittest.TestCase):
     @patch("poker_engine.strategy_v2.equity", return_value=Equity(.32, 32, 0, 100))
     def test_call_near_pot_odds(self, _):
         result = decide("AsKd", "Ah7c2d", 1, 700, 300, None, None, trials=100)
+        self.assertEqual(result.action, "call")
+
+    @patch("poker_engine.strategy_v2.equity", return_value=Equity(.35, 35, 0, 100))
+    def test_loose_pool_calls_marginal_jam_at_favorable_price(self, _):
+        result = decide("AsKd", "Ah7c2d", 1, 1000, 500, None, None,
+                        trials=100, range_fractions=[.95])
         self.assertEqual(result.action, "call")
 
     @patch("poker_engine.strategy_v2.equity", return_value=Equity(.29, 29, 0, 100))
