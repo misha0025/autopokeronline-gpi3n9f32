@@ -3,7 +3,7 @@ from poker_engine.adb_pilot import wait_for_ui
 
 
 class WaitForUITests(unittest.TestCase):
-    def test_waits_full_half_second_and_drains_events(self):
+    def test_waits_full_second_and_drains_events(self):
         now = [0.0]
         sleeps = []
         drains = []
@@ -16,7 +16,7 @@ class WaitForUITests(unittest.TestCase):
             drains.append(now[0])
         self.assertTrue(wait_for_ui("plan", lambda p: True, drain,
                                     clock=clock, sleep=sleep))
-        self.assertGreaterEqual(now[0], 0.5)
+        self.assertGreaterEqual(now[0], 1.0)
         self.assertGreaterEqual(len(drains), 20)
         self.assertLessEqual(max(sleeps), 0.02)
 
@@ -31,7 +31,7 @@ class WaitForUITests(unittest.TestCase):
             return checks.pop(0)
         self.assertFalse(wait_for_ui("plan", valid, lambda: None,
                                      clock=clock, sleep=sleep))
-        self.assertLess(now[0], 0.5)
+        self.assertLess(now[0], 1.0)
 
 
 if __name__ == "__main__":
