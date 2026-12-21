@@ -123,3 +123,11 @@ Continuation bets remain disabled because the stream does not yet expose a verif
 - This prevents a newcomer inheriting the previous occupant's aggression/bluff profile and prevents the first mode snapshot for the newcomer being miscounted as a raise/call transition.
 - Models still persist across hands while the same player remains seated, allowing useful reads to accumulate without tournament-style assumptions about a stable field.
 - Added a regression test for replacing a player in an occupied seat. No win-rate claim until full tests and open-lobby holdout runs are measured.
+
+
+## Recent-style adaptation for open-lobby opponents
+
+- Opponent range estimates now use a bounded rolling window of the last 20 observed actions per street rather than lifetime counts.
+- This lets the model cool down a historical aggression read when a regular starts calling/checking more, and ramp it up when recent raises increase.
+- The window is separate per street and remains keyed to the current player occupying the seat; player replacement still resets the entire model.
+- Added tests for style-change adaptation and bounded history. This is a more responsive heuristic, not a measured win-rate claim; compare on matched-seed, multi-opponent holdouts and inspect calibration before tuning the window size.
