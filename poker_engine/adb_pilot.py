@@ -103,7 +103,9 @@ class Device:
                 self.adb("shell", "svc data enable; svc wifi disable")
                 time.sleep(.7)
                 # Local ICMP fills the emulator's stdio buffer even between game packets.
-                ping = subprocess.Popen(self.base + ["shell", f"ping -w {duration+140} -i 0.2 -s 6000 10.0.2.2"],
+                ping_args = (["-i", "0.2", "-s", "6000", "10.0.2.2"] if duration is None
+                             else ["-w", str(duration + 140), "-i", "0.2", "-s", "6000", "10.0.2.2"])
+                ping = subprocess.Popen(self.base + ["shell", "ping", *ping_args],
                                         stdout=subprocess.DEVNULL)
                 with path.open("rb") as source:
                     yield source, ping
@@ -147,7 +149,7 @@ def live(pilot, device, args):
                 drain()
                 time.sleep(.02)
             device.launch()
-        deadline = time.monotonic()+args.seconds
+        deadline = None if args.forever else time.monotonic() + args.seconds
 
         def valid(plan):
             drain()
@@ -158,7 +160,7 @@ def live(pilot, device, args):
             except ValueError:
                 return False
             return (pilot.plan is plan and pilot.pending is None and stream.flow is not None
-                    and not stream.partial and time.monotonic() < deadline
+                    and not stream.partial and (deadline is None or time.monotonic() < deadline)
                     and 0 <= now-stream.latest < .4 and 0 <= now-stream.last_data < 2
                     and t.turn_at is not None and 0 <= now-t.turn_at < 3
                     and current == plan[1])
@@ -197,9 +199,10 @@ def live(pilot, device, args):
                 return True
             return False
 
-        while pilot.pending or (time.monotonic() < deadline and pilot.sent < args.max_actions):
+        while pilot.pending or (args.forever or
+                                (time.monotonic() < deadline and pilot.sent < args.max_actions)):
             drain()
-            if pilot.sent >= args.max_actions and not pilot.pending:
+            if not args.forever and pilot.sent >= args.max_actions and not pilot.pending:
                 break
             if args.execute and pilot.plan and not pilot.pending:
                 plan = pilot.plan
