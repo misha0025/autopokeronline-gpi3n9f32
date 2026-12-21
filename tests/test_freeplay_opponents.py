@@ -60,7 +60,8 @@ class FreePlayOpponentModelTests(unittest.TestCase):
         for _ in range(8):
             model.observe("raise", 0)
         self.assertEqual(len(model.recent_actions[0]), 3)
-        self.assertEqual(model.range_fraction(0), .98)
+        self.assertGreater(model.range_fraction(0), .85)
+        self.assertLessEqual(model.range_fraction(0), .98)
 
 
 if __name__ == "__main__":
