@@ -49,11 +49,11 @@ def decide(hero, board, opponents, pot, to_call, min_raise_to, max_raise_to,
         # Position is ordered from earliest to latest preflop action.
         raise_threshold = min(
             .82,
-            ((.59 - .10 * late_position) if to_call == 0
-             else (.69 - .07 * late_position)) + .015 * (opponents - 1)
+            ((.43 - .08 * late_position) if to_call == 0
+             else (.66 - .08 * late_position)) + .012 * (opponents - 1)
         )
     elif can_raise:
-        raise_threshold = .53 - .025 * late_position
+        raise_threshold = .49 - .025 * late_position
 
     # Refine estimates only near an action boundary; clear decisions retain the
     # fast path. This reduces Monte Carlo noise without slowing every turn.
@@ -66,7 +66,7 @@ def decide(hero, board, opponents, pot, to_call, min_raise_to, max_raise_to,
         if board:
             # Postflop value/protection raise: test a tighter plausible continue range.
             calling_ranges = [top_range(min(f, .45)) for f in fractions]
-            value_threshold = (.59 if opponents == 1 else .55) - .02 * late_position
+            value_threshold = (.55 if opponents == 1 else .51) - .02 * late_position
             value_share = _equity_estimate(
                 hero, board, opponents, calling_ranges, seed + 1,
                 max(80, trials // 2), (value_threshold,)
