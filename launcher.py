@@ -76,6 +76,20 @@ def main():
         delta = ImageChops.difference(image.crop(BOXES[key]), REFS[key])
         return sum(ImageStat.Stat(delta).mean) / 3 <= tolerance
 
+    def stack_dialog_visible(image):
+        # The slider thumb and number are dynamic; match only the stable
+        # title and bottom-button bands of the dialog template.
+        ref = REFS["stack_dialog"]
+        x0, y0, _, _ = BOXES["stack_dialog"]
+        for band in ((0, 0, 218, 24), (0, 84, 218, 118)):
+            current = image.crop((x0 + band[0], y0 + band[1],
+                                  x0 + band[2], y0 + band[3]))
+            expected = ref.crop(band)
+            delta = ImageChops.difference(current, expected)
+            if sum(ImageStat.Stat(delta).mean) / 3 > 12:
+                return False
+        return True
+
     def verify_table_blinds(image):
         from poker_engine.reader import read_blinds
         try:
@@ -109,7 +123,7 @@ def main():
     deadline = time.monotonic() + 90
     while time.monotonic() < deadline:
         image = screen()
-        if matches(image, "stack_dialog", 12):
+        if stack_dialog_visible(image):
             if not created:
                 raise RuntimeError("Stack dialog already open. Inspect it before continuing.")
             if accepted:
