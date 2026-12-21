@@ -15,7 +15,7 @@ from .reader import number, ocr_crop
 
 BUTTONS = (0, 709, 360, 778)
 PANEL = (187, 398, 360, 779)
-UI_SETTLE_SECONDS = 1.0
+UI_SETTLE_SECONDS = 0.5
 
 
 def wait_for_ui(plan, valid, drain, delay=UI_SETTLE_SECONDS,
@@ -168,28 +168,46 @@ def live(pilot, device, args):
         def guarded_tap(plan, panel):
             turn, state, action, cost = plan
             box = PANEL if panel else BUTTONS
-            # Server turn state can arrive before Android has rendered controls.
-            # Continue draining events during the 1s settle window.
-            if not wait_for_ui(plan, valid, drain):
-                return False
-            for _ in range(5):
-                if not valid(plan):
+
+            for attempt in range(5):
+                # Wait 500ms for Android to render, draining packets throughout.
+                # A failed readiness check retries observation, never a blind tap.
+                ready = wait_for_ui(plan, valid, drain, delay=0.5)
+                if pilot.plan is not plan or pilot.pending is not None or pilot.table.turn != turn:
                     return False
+                if not ready:
+                    pilot.log("ui_retry", turn=turn, attempt=attempt + 1,
+                              reason="freshness_or_plan_guard")
+                    continue
+
+                if not valid(plan):
+                    pilot.log("ui_retry", turn=turn, attempt=attempt + 1,
+                              reason="state_changed")
+                    continue
                 image = device.screen()
                 ok = minimum(image, state["bounds"][0]) if panel else buttons(image, state, action)
                 if not ok:
-                    time.sleep(.08)
+                    pilot.log("ui_retry", turn=turn, attempt=attempt + 1,
+                              reason="controls_not_visible")
                     continue
+
                 device.foreground()
                 last = device.screen()
                 if last.size != image.size or last.crop(box).tobytes() != image.crop(box).tobytes():
+                    pilot.log("ui_retry", turn=turn, attempt=attempt + 1,
+                              reason="controls_changed_during_check")
                     continue
                 if not valid(plan):
-                    return False
+                    pilot.log("ui_retry", turn=turn, attempt=attempt + 1,
+                              reason="turn_no_longer_fresh")
+                    continue
+
                 if action == "raise" and not panel:
                     device.tap(300, 735)
                     pilot.log("open_panel", turn=turn)
                     return guarded_tap(plan, True)
+
+                # Exactly one physical action tap is sent after the UI is verified.
                 xy = {"fold": (60, 735), "call": (180, 735), "check": (180, 735),
                       "raise": (230, 693)}[action]
                 sent = time.time()
