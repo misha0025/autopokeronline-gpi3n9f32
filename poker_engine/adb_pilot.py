@@ -15,7 +15,7 @@ from .reader import number, ocr_crop
 
 BUTTONS = (0, 709, 360, 778)
 PANEL = (187, 398, 360, 779)
-UI_SETTLE_SECONDS = 0.5
+UI_SETTLE_SECONDS = 1.0
 
 
 def wait_for_ui(plan, valid, drain, delay=UI_SETTLE_SECONDS,
@@ -167,7 +167,7 @@ def live(pilot, device, args):
             turn, state, action, cost = plan
             box = PANEL if panel else BUTTONS
             # Server turn state can arrive before Android has rendered controls.
-            # Continue draining events during the 500ms settle window.
+            # Continue draining events during the 1s settle window.
             if not wait_for_ui(plan, valid, drain):
                 return False
             for _ in range(5):
