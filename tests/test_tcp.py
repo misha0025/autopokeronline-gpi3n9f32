@@ -53,6 +53,20 @@ class PilotTests(unittest.TestCase):
         ]:
             self.p.event(1, name, obj)
 
+    def test_short_all_in_call_is_capped_to_remaining_stack(self):
+        self.p.event(2, "chip", dict(p=2, c=50, b=20))
+        self.p.event(2, "chip", dict(p=0, c=200, b=5800))
+        self.p.event(2, "mode", {"2": 2})
+        state = self.t.state()
+        self.assertEqual(state["call_cents"], 20)
+        self.assertEqual(state["stack"], 20)
+
+    def test_missing_stack_remains_unknown_not_guessed(self):
+        self.t.stacks.pop(2, None)
+        self.p.event(2, "mode", {"2": 2})
+        with self.assertRaisesRegex(ValueError, "unknown_stack"):
+            self.t.state()
+
     def test_cards_and_call(self):
         self.p.event(2, "mode", {"2": 2})
         state = self.t.state()
