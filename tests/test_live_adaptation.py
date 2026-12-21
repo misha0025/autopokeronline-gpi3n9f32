@@ -15,6 +15,8 @@ class LiveAdaptationTests(unittest.TestCase):
         for seat in range(5):
             items.extend([[seat, seat * 2], [seat, seat * 2 + 1]])
         t.update(1.4, "order", {"items": items})
+        # Turn numbering is cumulative across hands, not reset by order.
+        t.turn = 7
         t.update(1.5, "chip", {"p": 1, "c": 50, "b": 5950})
         t.update(1.6, "chip", {"p": 2, "c": 100, "b": 5900})
         t.update(1.7, "mode", {"0": 1, "1": 1, "2": 2, "3": 1, "4": 1})
