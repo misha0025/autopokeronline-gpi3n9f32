@@ -11,7 +11,8 @@ from .strategy_v1 import Decision
 
 def decide(hero, board, opponents, pot, to_call, min_raise_to, max_raise_to,
            seed=0, trials=100, range_fractions=None, position=0, players=2):
-    if min(pot, to_call) < 0 or players < 2 or not 1 <= opponents < players:
+    if (min(pot, to_call) < 0 or players < 2 or not 1 <= opponents < players
+            or type(position) is not int or not 0 <= position < players):
         raise ValueError("Invalid state")
     fractions = range_fractions or [1.0] * opponents
     if len(fractions) != opponents or any(not 0 < f <= 1 for f in fractions):
@@ -31,9 +32,11 @@ def decide(hero, board, opponents, pot, to_call, min_raise_to, max_raise_to,
 
     if can_raise:
         if not board:
-            # Open wider when checked to; require more strength when facing a raise.
-            open_threshold = (.56 if to_call == 0 else .68) + .025 * (opponents - 1)
-            if share >= min(.78, open_threshold):
+            # Position is ordered from earliest to latest preflop action.
+            late_position = position / max(1, players - 1)
+            open_threshold = ((.68 - .13 * late_position) if to_call == 0
+                              else (.76 - .08 * late_position)) + .025 * (opponents - 1)
+            if share >= min(.82, open_threshold):
                 return Decision("raise", min_raise_to)
         else:
             # Postflop value/protection raise: check strength against a tighter
@@ -43,15 +46,17 @@ def decide(hero, board, opponents, pot, to_call, min_raise_to, max_raise_to,
                 hero, board, opponents=opponents, trials=max(80, trials // 2),
                 seed=seed + 1, ranges=calling_ranges
             ).share
-            value_threshold = .64 if opponents == 1 else .59
-            if share >= .58 and value_share >= value_threshold:
+            late_position = position / max(1, players - 1)
+            value_threshold = (.64 if opponents == 1 else .59) - .02 * late_position
+            if share >= (.58 - .015 * late_position) and value_share >= value_threshold:
                 return Decision("raise", min_raise_to)
 
     if to_call == 0:
         return Decision("check")
 
     # Keep a small uncertainty cushion, but avoid the old 1.5-3% blanket tax.
-    margin = min(.02, .005 + .005 * (opponents - 1))
+    late_position = position / max(1, players - 1)
+    margin = min(.025, .02 * (1 - late_position) + .005 * (opponents - 1))
     if share >= required_equity(pot, to_call) + margin:
         return Decision("call")
     return Decision("fold")
