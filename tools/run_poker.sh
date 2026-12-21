@@ -15,7 +15,7 @@ fi
 
 # Start the configured AVD if it is not already registered with ADB.
 if ! "$ADB" devices | awk -v serial="$SERIAL" '$1 == serial { found=1 } END { exit !found }'; then
-  if pgrep -f -- "-avd $AVD" >/dev/null 2>&1; then
+  if pgrep -f "emulator.*-avd $AVD" >/dev/null 2>&1; then
     echo "Emulator process exists; waiting for ADB..."
   else
     if [[ ! -x "$EMULATOR" ]]; then
