@@ -99,3 +99,11 @@ Continuation bets remain disabled because the stream does not yet expose a verif
 - The second batch uses at least 300 additional trials (or twice the configured base trial count) and combines both batches by trial count. Clear decisions retain the previous fast path.
 - Postflop value-raise estimates against the narrower calling range use the same refinement rule.
 - Added a unit test proving a borderline call estimate is refined and the combined estimate changes the decision. This is a variance-reduction safeguard, not proof of stronger win rate; live latency and held-out simulation results still need measurement.
+
+
+## Free-play opponent prior (2026-12-21)
+
+- Strategy v2 now starts unknown opponents with a wide 72% preflop range instead of treating them as relatively selective.
+- A public raise maps to a wide range (about 84% for the first observed raise); repeated raises widen further, capped at 98%. Calls also retain a wide range.
+- Estimates are street-specific and still use only public actions. This encodes the low chip-cost / high aggression environment without assuming every shove is random.
+- This is an explicit exploitable-pool hypothesis, not a measured win-rate improvement. Validate with matched-seed holdout simulations and live hand logs before tightening or widening further.
