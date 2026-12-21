@@ -35,9 +35,12 @@ class OpponentModel:
         # Bayesian-smoothed, street-specific aggression estimate. The prior
         # corresponds to a loose free-play pool; small samples stay close to
         # that prior, while repeated raises widen the continuing range.
-        actions = self.street_actions.get(street, 0)
-        raises = self.street_raises.get(street, 0)
-        calls = self.street_calls.get(street, 0)
+        # Use the rolling window, not lifetime counters: open-lobby regulars
+        # can change style and newcomers should not inherit stale tendencies.
+        recent = self.recent_actions.get(street, [])
+        actions = len(recent)
+        raises = sum(action == "raise" for action in recent)
+        calls = sum(action == "call" for action in recent)
         if actions == 0:
             return .72
 
