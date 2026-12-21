@@ -131,15 +131,19 @@ def main():
                 continue
             # The buy-in dialog uses a horizontal slider. Move it to the far
             # right, then OCR-verify the displayed amount before confirming.
-            tap(278, 392)
+            # Coordinates are in the launcher's normalized 360x800 space.
+            # The slider track is below the value label; y=392 hits above it
+            # on this dialog, leaving the default 60-chip value unchanged.
+            tap(280, 426)
             image = screen()
             from poker_engine.reader import ocr_crop
-            values = [row["text"].strip() for row in ocr_crop(image, (78, 352, 285, 418), 5)
-                      if row["confidence"] >= .90]
-            if "200" not in values:
-                raise RuntimeError(f"Could not verify maximum 200-chip stack (OCR: {values}).")
+            values = [row["text"].strip() for row in ocr_crop(image, (78, 395, 285, 455), 5)
+                      if row["confidence"] >= .85]
+            if not any(value == "200" or value.endswith("200") for value in values):
+                raise RuntimeError(f"Could not verify maximum 200-chip stack after moving slider (OCR: {values}).")
             verify_table_blinds(image)
-            tap(235, 449)
+            # OK button is below the slider, not on the slider track.
+            tap(235, 486)
             accepted = True
             continue
         if matches(image, "table_deck", 5):
