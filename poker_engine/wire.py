@@ -76,15 +76,17 @@ class Table:
     def chip(self, row):
         p = seat(row["p"])
         contribution = integer(row["c"])
-        # Some server snapshots close the blind window before the second chip
-        # event is delivered. Accept blind-sized contributions only before
-        # the first action/board, and freeze inference once a mode arrives.
-        if (contribution in (50, 100) and not self.board
-                and self.turn_at is None and not any(m in (3, 4, 5, 6) for m in self.modes.values())):
+        stack = integer(row["b"])
+        # Store the chip snapshot first: dealer inference can then recover
+        # blind seats from either explicit blind events or the current bets.
+        self.bets[p] = contribution
+        self.stacks[p] = stack
+        # In this five-seat lobby, SB/BB are exactly 50/100. Restrict inference
+        # to the preflop blind window; don't gate on mode snapshots, which can
+        # arrive before chip packets or be partial.
+        if contribution in (50, 100) and self.blind_window and not self.board:
             self.blinds[contribution] = p
             self.infer_dealer()
-        self.bets[p] = contribution
-        self.stacks[p] = integer(row["b"])
 
     def update(self, at, name, obj):
         try:
