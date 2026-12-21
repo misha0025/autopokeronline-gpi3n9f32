@@ -31,19 +31,28 @@ def wait_for_ui(plan, valid, drain, delay=UI_SETTLE_SECONDS,
 
 
 def buttons(image, state, action):
+    """Recognize the actionable row without requiring every label to OCR perfectly."""
     if image.size != (360, 800):
         return False
     rows = ocr_crop(image, BUTTONS)
     middle = "Call" if state["call_cents"] else "Check"
-    labels = {row["text"] for row in rows}
-    if any("/" in s or "Any" in s or "Cancel" in s for s in labels):
+    labels = {row["text"].strip() for row in rows}
+    # These indicate a different interaction mode (pre-selection / raise panel).
+    if any("/" in s or "Any" in s or s in {"Cancel", "Min", "Max"} for s in labels):
         return False
+
     def has(label, lo, hi):
-        return any(r["confidence"] >= .9 and r["text"] == label and lo < r["x"] < hi
-                   for r in rows)
-    return (labels.intersection({"Call", "Check"}) == {middle}
-            and has("Fold", 0, .3) and has(middle, .34, .6)
-            and (has("Raise", .68, 1) or (action != "raise" and has("Bet", .68, 1))))
+        return any(r["confidence"] >= .75 and r["text"].strip() == label
+                   and lo < r["x"] < hi for r in rows)
+
+    center_ok = has(middle, .34, .66)
+    left_anchor = has("Fold", 0, .34)
+    right_action = has("Raise", .66, 1) or has("Bet", .66, 1)
+    if action == "raise":
+        return center_ok and right_action
+    # Fold is sometimes missed by OCR on the narrow left button. For check/call
+    # require the exact center action plus at least one side anchor.
+    return center_ok and (left_anchor or right_action)
 
 
 def minimum(image, target):
