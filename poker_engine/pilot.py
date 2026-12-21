@@ -56,14 +56,19 @@ class Pilot:
                     opponent_seat = int(key)
                 except (TypeError, ValueError):
                     continue
-                previous = self.observed_opponent_modes.get(
-                    opponent_seat, previous_modes.get(opponent_seat)
-                )
+                if opponent_seat == t.hero:
+                    continue
+                # Create the seat model as soon as we see a public status;
+                # count an action only when a known prior status changes.
+                model = self.opponent_models.setdefault(opponent_seat, OpponentModel())
+                previous = self.observed_opponent_modes.get(opponent_seat)
+                if previous is None:
+                    previous = previous_modes.get(opponent_seat)
                 action = ({3: "fold", 4: "check", 5: "call", 6: "raise"}.get(value)
                           if previous is not None and previous != value else None)
                 self.observed_opponent_modes[opponent_seat] = value
-                if action and opponent_seat != t.hero:
-                    self.opponent_models.setdefault(opponent_seat, OpponentModel()).observe(action, street)
+                if action:
+                    model.observe(action, street)
         if name in ("connect", "disconnect", "game", "restore", "order", "game_reset"):
             self.observed_opponent_modes.clear()
         if error or name in ("connect", "disconnect", "game", "restore", "order", "game_reset"):
