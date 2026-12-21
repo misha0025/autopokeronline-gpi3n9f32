@@ -1,0 +1,193 @@
+"""Pixel 8 UI guard and temporary capture on the emulator's mobile interface."""
+from contextlib import contextmanager
+import io
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+from PIL import Image
+
+from .pcap import Capture
+from .reader import number, ocr_crop
+
+BUTTONS = (0, 709, 360, 778)
+PANEL = (187, 398, 360, 779)
+
+
+def buttons(image, state, action):
+    if image.size != (360, 800):
+        return False
+    rows = ocr_crop(image, BUTTONS)
+    middle = "Call" if state["call_cents"] else "Check"
+    labels = {row["text"] for row in rows}
+    if any("/" in s or "Any" in s or "Cancel" in s for s in labels):
+        return False
+    def has(label, lo, hi):
+        return any(r["confidence"] >= .9 and r["text"] == label and lo < r["x"] < hi
+                   for r in rows)
+    return (labels.intersection({"Call", "Check"}) == {middle}
+            and has("Fold", 0, .3) and has(middle, .34, .6)
+            and (has("Raise", .68, 1) or (action != "raise" and has("Bet", .68, 1))))
+
+
+def minimum(image, target):
+    if image.size != (360, 800):
+        return False
+    def words(box, scale):
+        return [r["text"] for r in ocr_crop(image, box, scale) if r["confidence"] >= .9]
+    labels = words((187, 650, 275, 776), 4)
+    low = words((194, 690, 263, 717), 5)
+    selected = words((285, 420, 346, 460), 5)
+    try:
+        return ({"Min", "Cancel"} <= set(labels) and len(low) == 1
+                and low == selected and number(low[0]) == target)
+    except ValueError:
+        return False
+
+
+class Device:
+    def __init__(self, serial):
+        self.serial = serial
+        adb = shutil.which("adb") or str(Path.home() / "Library/Android/sdk/platform-tools/adb")
+        self.base = [adb, "-s", serial]
+
+    def adb(self, *args):
+        return subprocess.check_output(self.base + list(args), timeout=4)
+
+    def screen(self):
+        return Image.open(io.BytesIO(self.adb("exec-out", "screencap", "-p"))).convert("RGB")
+
+    def foreground(self):
+        windows = self.adb("shell", "dumpsys", "window")
+        if not any(b"mCurrentFocus=" in line and b" com.rstgames.poker/" in line
+                   for line in windows.splitlines()):
+            raise RuntimeError("Poker app lost focus")
+
+    def tap(self, x, y):
+        self.adb("shell", "input", "tap", str(x), str(y))
+
+    def launch(self):
+        path = Path(__file__).resolve().parent.parent / "launcher.py"
+        subprocess.run([sys.executable, str(path), "--prefer-opened", "--serial", self.serial],
+                       check=True, timeout=110)
+
+    @contextmanager
+    def capture(self, duration):
+        wifi, data = [self.adb("shell", "settings", "get", "global", key).strip()
+                      for key in ("wifi_on", "mobile_data")]
+        if wifi not in (b"0", b"1") or data not in (b"0", b"1"):
+            raise RuntimeError("Cannot determine network settings")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "mobile.pcap"
+            path.touch(mode=0o600)
+            if b"OK" not in self.adb("emu", "network", "capture", "start", str(path)):
+                raise RuntimeError("Emulator capture unavailable")
+            ping = None
+            try:
+                self.adb("shell", "svc data enable; svc wifi disable")
+                time.sleep(.7)
+                # Local ICMP fills the emulator's stdio buffer even between game packets.
+                ping = subprocess.Popen(self.base + ["shell", f"ping -w {duration+140} -i 0.2 -s 6000 10.0.2.2"],
+                                        stdout=subprocess.DEVNULL)
+                with path.open("rb") as source:
+                    yield source, ping
+            finally:
+                try:
+                    if ping is not None:
+                        ping.terminate()
+                        ping.wait(timeout=3)
+                finally:
+                    try:
+                        self.adb("emu", "network", "capture", "stop")
+                    finally:
+                        wifi_cmd = "enable" if wifi == b"1" else "disable"
+                        data_cmd = "enable" if data == b"1" else "disable"
+                        self.adb("shell", f"svc wifi {wifi_cmd}; svc data {data_cmd}")
+
+
+def live(pilot, device, args):
+    stream = Capture()
+    with device.capture(args.seconds) as (source, ping):
+        def drain():
+            if ping.poll() is not None:
+                raise RuntimeError("Local capture heartbeat stopped")
+            while chunk := source.read(65536):
+                for at, name, obj in stream.feed(chunk):
+                    if name == "mode" and obj.get(str(pilot.table.hero)) == 2:
+                        pilot.log("turn_received", at=at, age_ms=round((time.time()-at)*1000))
+                    pilot.event(at, name, obj)
+            pilot.tick(time.time())
+
+        start = time.monotonic()
+        while pilot.table.account is None or not 0 <= time.time()-stream.latest < .4:
+            drain()
+            if time.monotonic()-start > 25:
+                raise RuntimeError("No fresh authorized inbound connection")
+            time.sleep(.02)
+        if args.launch:
+            # Reconnection initially draws vacant seats before restore arrives.
+            settle = time.monotonic() + 2
+            while time.monotonic() < settle:
+                drain()
+                time.sleep(.02)
+            device.launch()
+        deadline = time.monotonic()+args.seconds
+
+        def valid(plan):
+            drain()
+            now = time.time()
+            t = pilot.table
+            try:
+                current = t.state()
+            except ValueError:
+                return False
+            return (pilot.plan is plan and pilot.pending is None and stream.flow is not None
+                    and not stream.partial and time.monotonic() < deadline
+                    and 0 <= now-stream.latest < .4 and 0 <= now-stream.last_data < 2
+                    and t.turn_at is not None and 0 <= now-t.turn_at < 3
+                    and current == plan[1])
+
+        def guarded_tap(plan, panel):
+            turn, state, action, cost = plan
+            box = PANEL if panel else BUTTONS
+            for _ in range(5):
+                if not valid(plan):
+                    return False
+                image = device.screen()
+                ok = minimum(image, state["bounds"][0]) if panel else buttons(image, state, action)
+                if not ok:
+                    time.sleep(.08)
+                    continue
+                device.foreground()
+                last = device.screen()
+                if last.size != image.size or last.crop(box).tobytes() != image.crop(box).tobytes():
+                    continue
+                if not valid(plan):
+                    return False
+                if action == "raise" and not panel:
+                    device.tap(300, 735)
+                    pilot.log("open_panel", turn=turn)
+                    return guarded_tap(plan, True)
+                xy = {"fold": (60, 735), "call": (180, 735), "check": (180, 735),
+                      "raise": (230, 693)}[action]
+                sent = time.time()
+                device.tap(*xy)
+                pilot.register(sent, action, cost, xy=xy, adb_ms=round((time.time()-sent)*1000),
+                               capture_age_ms=round((sent-stream.latest)*1000))
+                return True
+            return False
+
+        while pilot.pending or (time.monotonic() < deadline and pilot.sent < args.max_actions):
+            drain()
+            if pilot.sent >= args.max_actions and not pilot.pending:
+                break
+            if args.execute and pilot.plan and not pilot.pending:
+                plan = pilot.plan
+                if not guarded_tap(plan, False):
+                    pilot.log("skip", turn=plan[0], reason="panel_or_freshness")
+                    if pilot.plan is plan:
+                        pilot.plan = None
+            time.sleep(.01)
