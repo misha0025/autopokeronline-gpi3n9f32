@@ -1,8 +1,8 @@
-"""Range-aware, position-agnostic strategy used by the live pilot.
+"""Range- and position-aware strategy used by the live pilot.
 
-The live event stream does not expose a verified dealer/button position or a
-reliable preflop-aggressor marker, so this version deliberately avoids inventing
-those inputs. Raises remain limited to the server-verified minimum raise.
+Position is supplied only when the five-seat blind pattern supports inference.
+Raises remain limited to the server-verified minimum raise; continuation-bet
+logic is withheld until a verified preflop-aggressor signal is available.
 """
 from .math import equity, required_equity
 from .ranges import top_range
