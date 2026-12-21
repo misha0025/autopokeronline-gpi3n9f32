@@ -139,3 +139,12 @@ Continuation bets remain disabled because the stream does not yet expose a verif
 - Reduced the call-equity cushion to a small fixed low-risk premium with a modest multiway adjustment, making the bot less likely to over-fold when loose players shove.
 - Lowered postflop value-raise thresholds modestly. Equity is still calculated against the observed wide opponent ranges; this does not mean calling every shove.
 - Added tests for marginal button opens and a marginally priced call against a wide range. Full test suite and statistically meaningful win-rate evaluation still need to be run locally/on holdout simulations.
+
+
+## Pilot log review and aggression follow-up (2026-12-21)
+
+- Reviewed four uploaded pilot JSONL runs. In the 3 runs with decisions, the combined sample showed many folds/checks/calls and zero raises; several hands were short-stacked multiway or faced substantial call prices, so not every fold was a strategy error.
+- The actionable leak was the very high preflop open-raise equity threshold in limped pots. Lowered it materially (position-adjusted 0.35–0.43 baseline plus a small multiway penalty) and modestly lowered facing-action and postflop value-raise thresholds. This should create more value raises when checked to, without forcing raises with arbitrary weak hands.
+- Fixed a model implementation mismatch: the opponent model maintained a rolling recent-action window but calculated ranges from lifetime counters. Range estimates now actually use the recent window, so old aggression fades as intended.
+- Added a regression test for a marginal multiway limped-pot raise. No measured win-rate claim: full unit tests and matched-seed holdout simulations must run before judging whether this is profitable.
+- Logs also show UI readiness failures and one unknown_stack_or_all_in skip, plus an unknown_event parser reset in an older run. These are execution/state-ingestion issues, not reasons to loosen poker thresholds; capture the detailed raw event name/schema before adding parser support.
