@@ -125,7 +125,7 @@ class Device:
 
 def live(pilot, device, args):
     stream = Capture()
-    with device.capture(args.seconds) as (source, ping):
+    with device.capture(None if args.forever else args.seconds) as (source, ping):
         def drain():
             if ping.poll() is not None:
                 raise RuntimeError("Local capture heartbeat stopped")
