@@ -15,6 +15,7 @@ from .reader import number, ocr_crop
 
 BUTTONS = (0, 709, 360, 778)
 PANEL = (187, 398, 360, 779)
+UI_SETTLE_SECONDS = 0.5
 
 
 def buttons(image, state, action):
@@ -153,6 +154,17 @@ def live(pilot, device, args):
         def guarded_tap(plan, panel):
             turn, state, action, cost = plan
             box = PANEL if panel else BUTTONS
+            # Server turn state can arrive before Android has rendered the
+            # corresponding action controls. Let the UI settle, while continuing
+            # to drain the socket and aborting immediately if the turn changes.
+            settle_until = time.monotonic() + UI_SETTLE_SECONDS
+            while time.monotonic() < settle_until:
+                drain()
+                if not valid(plan):
+                    return False
+                time.sleep(min(.02, max(0, settle_until - time.monotonic())))
+            if not valid(plan):
+                return False
             for _ in range(5):
                 if not valid(plan):
                     return False
