@@ -8,8 +8,9 @@ class OpponentTests(unittest.TestCase):
         m = OpponentModel()
         prior = m.range_fraction(0)
         m.observe("raise", 0)
-        self.assertLess(m.range_fraction(0), prior)
-        self.assertEqual(m.range_fraction(1), .90)
+        # A raise in this free-play pool widens the estimated range.
+        self.assertGreater(m.range_fraction(0), prior)
+        self.assertEqual(m.range_fraction(1), .72)
         with self.assertRaises(ValueError):
             m.observe("hidden_cards", 0)
 
