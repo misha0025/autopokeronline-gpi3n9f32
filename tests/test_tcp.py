@@ -171,7 +171,7 @@ class PilotTests(unittest.TestCase):
         ]
         self.assertTrue(minimum(screen, 200))
         self.assertEqual([call.args[1] for call in ocr.call_args_list],
-                         [(187, 645, 275, 778), (202, 698, 265, 739),
+                         [(187, 645, 275, 778), (202, 680, 265, 710),
                           (285, 420, 346, 465)])
 
     @patch("poker_engine.adb_pilot.ocr_crop")
@@ -203,7 +203,18 @@ class PilotTests(unittest.TestCase):
         self.assertFalse(buttons(screen, {"call_cents": 0}, "check"))
         ocr.return_value = [dict(text=text, x=x, confidence=1)
                             for x, text in [(.14, "Fold"), (.45, "Call"), (.8, "Raise")]]
-        for label in ["Check/Fold", "Call Any", "Cancel"]:
-            ocr.return_value.append(dict(text=label, x=.7, confidence=1))
+        # Call Any is a persistent side option, not evidence that the action
+        # row is a modal. Slash labels and Cancel still block physical taps.
+        ocr.return_value = [dict(text=text, x=x, confidence=1)
+                            for x, text in [(.14, "Fold"), (.45, "Cal"), (.78, "Call Any")]]
+        self.assertTrue(buttons(screen, {"call_cents": 50}, "call"))
+        ocr.return_value = [dict(text=text, x=x, confidence=1)
+                            for x, text in [(.14, "Fold"), (.45, "Chei"), (.78, "Call Any")]]
+        self.assertTrue(buttons(screen, {"call_cents": 0}, "check"))
+        ocr.return_value = [dict(text="Fold", x=.14, confidence=1),
+                            dict(text="Call Any", x=.78, confidence=1)]
+        self.assertTrue(buttons(screen, {"call_cents": 50}, "fold"))
+        for label in ["Check/Fold", "Cancel"]:
+            ocr.return_value = [dict(text=text, x=x, confidence=1)
+                                for x, text in [(.14, "Fold"), (.45, "Call"), (.78, label)]]
             self.assertFalse(buttons(screen, {"call_cents": 50}, "call"))
-            ocr.return_value.pop()
