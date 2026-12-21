@@ -10,6 +10,38 @@ from poker_engine.adb_pilot import Device, live
 from poker_engine.pilot import Pilot, replay
 
 
+
+def brief(kind, fields):
+    """Human-readable one-line console output; the JSONL file stays complete."""
+    turn = fields.get("turn", "-")
+    hand = fields.get("hand", "-")
+    if kind == "decision":
+        state = fields.get("state") or {}
+        cards = " ".join(state.get("hero", ())) or "??"
+        board = " ".join(state.get("board", ()))
+        pot = state.get("pot_cents")
+        call = state.get("call_cents")
+        return (f"DECISION H{hand} T{turn} | {cards}"
+                f"{' | board ' + board if board else ''} | {fields.get('action', '?').upper()}"
+                f" | pot {pot/100:.2f}" if isinstance(pot, (int, float)) else
+                f"DECISION H{hand} T{turn} | {cards} | {fields.get('action', '?').upper()}")
+    if kind == "tap":
+        return f"TAP       T{turn} | {str(fields.get('action', '?')).upper()} | {fields.get('xy', '')} | {fields.get('event_to_tap_ms', '?')}ms since turn"
+    if kind == "confirmed":
+        return f"CONFIRMED T{turn} | {str(fields.get('action', '?')).upper()} | server ack {fields.get('tap_to_event_ms', '?')}ms"
+    if kind in ("skip", "timeout", "mismatch", "interrupted"):
+        return f"{kind.upper():9} T{turn} | {fields.get('reason', fields.get('action', ''))}"
+    if kind == "state":
+        return f"STATE     | {fields.get('event', '')} | hand {fields.get('hand', '-')}"
+    if kind == "summary":
+        return (f"SUMMARY   | turns {fields.get('turns', 0)} | taps {fields.get('taps', 0)}"
+                f" | confirmed {fields.get('confirmed', 0)}")
+    if kind == "turn_received":
+        return f"TURN      | server turn received | age {fields.get('age_ms', '?')}ms"
+    if kind == "open_panel":
+        return f"PANEL     T{turn} | opening raise controls"
+    return None
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group(required=True)
@@ -35,7 +67,9 @@ def main():
         def log(kind, **fields):
             row = json.dumps(dict(source=mode, kind=kind, logged=time.time(), **fields))
             print(row, file=output, flush=True)
-            print(row, flush=True)
+            line = brief(kind, fields)
+            if line:
+                print(line, flush=True)
 
         pilot = Pilot(log, round(args.call_budget*100), round(args.raise_budget*100), bool(args.replay))
         try:
