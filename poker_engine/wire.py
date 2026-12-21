@@ -241,8 +241,12 @@ class Table:
         paid = self.bets.get(p, 0)
         price = max(self.bets.values(), default=0) - paid
         stack = self.stacks.get(p)
-        if price and (stack is None or price > stack):
-            raise ValueError("unknown_stack_or_all_in")
+        if price and stack is None:
+            raise ValueError("unknown_stack")
+        # A price above the remaining stack is a legal short all-in call.
+        # The effective call is capped at the hero's verified remaining stack.
+        if price and stack is not None:
+            price = min(price, stack)
         position_index = None
         if self.dealer is not None:
             if self.board:
