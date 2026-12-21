@@ -85,21 +85,3 @@ LOG_FILE="runs/pilot-manual.jsonl" sh tools/run_poker.sh
 
 Аргументы после имени скрипта передаются в `run_tcp.py`. JSONL-файл сохраняет полные state, диапазоны, тайминги, координаты, причины пропусков и подтверждения; консольный вывод намеренно краткий.
 
-
-## Автозапуск после входа в macOS
-
-Установить LaunchAgent один раз:
-
-```sh
-bash tools/install_autostart.sh
-```
-
-После следующего входа в macOS скрипт автоматически запустит AVD `Pixel_8`, дождётся полной загрузки Android, откроет Poker Online, примет предложенный Buy-In и сядет за стол, затем запустит бесконечный игровой пилот. Это происходит после входа пользователя в macOS (LaunchAgent не запускает графический эмулятор до входа в аккаунт).
-
-Логи автозапуска: `~/Library/Logs/autopokeronline.log` и `~/Library/Logs/autopokeronline-error.log`.
-
-Удалить автозапуск:
-
-```sh
-bash tools/uninstall_autostart.sh
-```
