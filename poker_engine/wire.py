@@ -58,18 +58,23 @@ class Table:
         self.hole = ()
         self.ready = False
 
+    def infer_dealer(self):
+        if 50 in self.blinds and 100 in self.blinds:
+            small, big = self.blinds[50], self.blinds[100]
+            # Five-seat tables number seats clockwise. Do not infer a button
+            # from a malformed/non-adjacent blind pair.
+            self.dealer = (small - 1) % 5 if big == (small + 1) % 5 else None
+
     def chip(self, row):
         p = seat(row["p"])
         contribution = integer(row["c"])
-        if self.blind_window and contribution in (50, 100):
+        # Some server snapshots close the blind window before the second chip
+        # event is delivered. Accept blind-sized contributions only before
+        # the first action/board, and freeze inference once a mode arrives.
+        if (contribution in (50, 100) and not self.board and self.turn == 0
+                and self.turn_at is None and (self.blind_window or not self.modes)):
             self.blinds[contribution] = p
-            if 50 in self.blinds and 100 in self.blinds:
-                # Infer the button only when the observed blinds are adjacent
-                # in the supported five-seat clockwise seat order.
-                if self.blinds[100] == (self.blinds[50] + 1) % 5:
-                    self.dealer = (self.blinds[50] - 1) % 5
-                else:
-                    self.dealer = None
+            self.infer_dealer()
         self.bets[p] = contribution
         self.stacks[p] = integer(row["b"])
 
@@ -181,6 +186,7 @@ class Table:
             self.rs = (lo, hi) if o.get("b", {}).get("Min") == lo and not o.get("bet") else None
         elif name == "mode":
             changes = modes(o)
+            self.infer_dealer()
             if any(m == 2 for m in changes.values()):
                 self.blind_window = False
             self.modes.update(changes)
