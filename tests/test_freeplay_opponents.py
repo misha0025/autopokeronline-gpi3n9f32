@@ -46,6 +46,22 @@ class FreePlayOpponentModelTests(unittest.TestCase):
         self.assertAlmostEqual(model.range_fraction(0), baseline)
         self.assertGreater(model.range_fraction(2), baseline)
 
+    def test_recent_window_adapts_when_regular_changes_style(self):
+        model = OpponentModel(window_size=6)
+        for _ in range(6):
+            model.observe("raise", 0)
+        aggressive = model.range_fraction(0)
+        for _ in range(6):
+            model.observe("call", 0)
+        self.assertLess(model.range_fraction(0), aggressive)
+
+    def test_recent_window_is_bounded_per_street(self):
+        model = OpponentModel(window_size=3)
+        for _ in range(8):
+            model.observe("raise", 0)
+        self.assertEqual(len(model.recent_actions[0]), 3)
+        self.assertEqual(model.range_fraction(0), .98)
+
 
 if __name__ == "__main__":
     unittest.main()
